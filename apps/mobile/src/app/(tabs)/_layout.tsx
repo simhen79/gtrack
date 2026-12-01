@@ -45,6 +45,11 @@ export default function TabsLayout() {
         name="index"
         options={{ title: 'Home', tabBarIcon: (props) => <TabIcon name="House" {...props} /> }}
       />
+      {/* PROTOTYPE (#29): the Unplanned Session variants. */}
+      <Tabs.Screen
+        name="practice"
+        options={{ title: 'Practice', tabBarIcon: (props) => <TabIcon name="Flag" {...props} /> }}
+      />
       {/* Not a tab: the avatar sheet opens it, as the web's avatar menu does at phone width. */}
       <Tabs.Screen name="practice-grounds" options={{ title: 'Practice Grounds', href: null }} />
     </Tabs>
