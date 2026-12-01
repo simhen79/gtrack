@@ -95,8 +95,9 @@ export function AdvancedButton(props: { category: SgCategory; summary: string; e
  * One SG Category's optional advanced stats, in a panel from the right on a wide screen and
  * a sheet from the bottom narrower: Off the Tee fairways and penalties, Approach Greens in
  * Regulation and the miss cross, up and downs and sand saves, and Approach and Putting by
- * distance band. Every stat but penalties is a percentage. Once any distance band is entered, the category's Strokes Gained
- * is the sum of its bands; otherwise the value typed for it stands. Values save with the Round.
+ * distance band. Every stat but penalties is a percentage. Once any distance band is entered,
+ * the category's Strokes Gained is the sum of its bands; otherwise the value typed for it
+ * stands. Values save with the Round.
  *
  * Values aren't clamped as they're typed: one out of range stays as typed, and the
  * server's refusal shows under it.

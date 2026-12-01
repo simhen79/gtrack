@@ -142,12 +142,22 @@ it('takes the typed total again once every band of an SG Category is cleared', f
         ->where('round.bands', [$putting['0–1 m'] => '0.30']));
 });
 
-it('saves Greens in Regulation from 0 to 100 and opens it on Edit Round, left blank as null', function (?int $greens) {
+it('saves a Round exactly as before with Greens in Regulation left blank', function () {
+    $this->actingAs(golfer());
+    $id = enterRound(['stats' => advancedStats(['greens_in_regulation_percent' => null])]);
+
+    $this->get("/rounds/{$id}/edit")->assertInertia(fn ($page) => $page
+        ->where('round.sg_approach', '-2.10')
+        ->where('round.stats', advancedStats(['greens_in_regulation_percent' => null])));
+    $this->get('/rounds')->assertInertia(fn ($page) => $page->where('rounds.0.sg_total', '-1.90'));
+});
+
+it('saves Greens in Regulation from 0 to 100 and shows it back on Edit Round', function (int $greens) {
     $this->actingAs(golfer());
     $id = enterRound(['stats' => advancedStats(['greens_in_regulation_percent' => $greens])]);
 
     $this->get("/rounds/{$id}/edit")->assertInertia(fn ($page) => $page->where('round.stats.greens_in_regulation_percent', $greens));
-})->with(['blank' => null, '0%' => 0, '56%' => 56, '100%' => 100]);
+})->with(['0%' => 0, '56%' => 56, '100%' => 100]);
 
 it('refuses advanced stats out of range, and keeps the Round unsaved', function (array $stats, string $field, string $message) {
     $this->actingAs(golfer())
