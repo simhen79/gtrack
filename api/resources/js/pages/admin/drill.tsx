@@ -87,14 +87,18 @@ export default function Drill({ drill, facilities, category_facilities, distance
 
     const pickCategory = (category: SgCategory) => {
         // Facilities the new SG Category can't be played at go, with their features; distance groups belong to one SG Category.
-        const kept = facilities.filter((facility) => form.data.facility_ids.includes(facility.id) && category_facilities[category].includes(facility.key));
-        form.setData((data) => ({
-            ...data,
-            sg_category: category,
-            facility_ids: kept.map((facility) => facility.id),
-            feature_ids: data.feature_ids.filter((id) => kept.some((facility) => facility.features.some((feature) => feature.id === id))),
-            distance_group_ids: data.distance_group_ids.filter((id) => distance_groups.some((group) => group.id === id && group.sg_category === category)),
-        }));
+        form.setData((data) => {
+            const kept = facilities.filter((facility) => data.facility_ids.includes(facility.id) && category_facilities[category].includes(facility.key));
+
+            return {
+                ...data,
+                sg_category: category,
+                facility_ids: kept.map((facility) => facility.id),
+                feature_ids: data.feature_ids.filter((id) => kept.some((facility) => facility.features.some((feature) => feature.id === id))),
+                distance_group_ids: data.distance_group_ids.filter((id) => distance_groups.some((group) => group.id === id && group.sg_category === category)),
+            };
+        });
+        form.clearErrors('facility_ids');
     };
 
     const toggleFacility = (facility: FacilityData, on: boolean) => {
@@ -105,6 +109,8 @@ export default function Drill({ drill, facilities, category_facilities, distance
             facility_ids: on ? [...data.facility_ids, facility.id] : data.facility_ids.filter((id) => id !== facility.id),
             feature_ids: on ? data.feature_ids : data.feature_ids.filter((id) => !features.includes(id)),
         }));
+        // The server's refusal was about the Facilities as saved; once they change it no longer applies.
+        form.clearErrors('facility_ids');
     };
 
     const toggle = (field: 'feature_ids' | 'distance_group_ids', id: string, on: boolean) =>
