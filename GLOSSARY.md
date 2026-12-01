@@ -10,6 +10,14 @@ A personal record of on-course performance that turns strokes gained into target
 A single played round of golf, recorded with its date, course details, score, Handicap Index, Course Handicap and Strokes Gained per SG Category.
 _Avoid_: Game (reserved for practice), scorecard
 
+**Course**:
+A golf course on the shared list that admins maintain, with its town or area and its Tees; every Round is played on one.
+_Avoid_: Club, golf club (a club can have several Courses), venue
+
+**Tee**:
+One set of tees on a Course, with its holes and par; picking it on a Round fills in the Round's holes and par.
+_Avoid_: Tee box, teebox, tee set
+
 **Handicap Index**:
 The golfer's portable measure of playing ability on the day of a Round, independent of any course.
 _Avoid_: Handicap (on its own), Proficiency, Skill
