@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * GolfRSA's club list, one Course per row, each with placeholder White, Blue and Red Tees of
+ * GolfRSA's list of Courses, one per row, each with placeholder White, Blue and Red Tees of
  * the row's holes and no par. Runs once per environment; run again, it adds only the rows whose
  * name and area aren't on the list, so it never changes what an admin has since edited.
  */

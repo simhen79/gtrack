@@ -19,12 +19,22 @@ $userIdWithoutCascade = [
 // Fail closed: a foreign key between two golfer-owned tables cascades unless it's
 // listed here, with the reason and where deletion handles it in order. A detail
 // table without a user_id counts as golfer-owned through its key to its parent.
-// Keys out to shared tables aren't checked here, so rounds.course_id and rounds.course_tee_id,
-// which restrict deleting a Course or Tee a Round uses, aren't listed: deleting a golfer
-// deletes their Rounds and never reaches the shared Courses.
 $foreignKeysWithoutCascade = [
     'rounds.baseline_id' => 'Restricts, so a Baseline with Rounds can\'t be deleted. AccountController::destroy() deletes the golfer\'s Rounds before the user.',
     'settings.default_baseline_id' => 'Sets null: deleting a Baseline mustn\'t delete the settings. It never holds deletion back, and settings cascade from users.',
+];
+
+// Fail closed: a foreign key from a golfer-owned table out to a shared one cascades
+// unless it's listed here, with the reason. Deleting a golfer deletes their rows and
+// never reaches the shared ones, but a key that restricts holds back deleting shared rows.
+$sharedKeysWithoutCascade = [
+    'rounds.course_id' => 'Restricts, so a Course a Round uses can\'t be deleted (no Round loses its Course). Deleting a golfer deletes their Rounds, never a Course.',
+    'rounds.course_tee_id' => 'Restricts, so a Tee a Round uses can\'t be deleted. Deleting a golfer deletes their Rounds, never a Tee.',
+    'practice_ground_facility.facility_id' => 'Restricts, so a Facility a Practice Ground has can\'t be deleted. Deleting a golfer deletes their Practice Grounds, never a Facility.',
+    'practice_ground_feature.facility_id' => 'With feature_id, one key that restricts, so a Feature a Practice Ground has can\'t be deleted. Deleting a golfer deletes their Practice Grounds, never a Feature.',
+    'practice_ground_feature.feature_id' => 'With facility_id, the same key as practice_ground_feature.facility_id.',
+    'round_sg_bands.sg_band_id' => 'Restricts, so an SG band a Round\'s Strokes Gained was worked out with can\'t be deleted. Deleting a golfer deletes their Rounds, never a band.',
+    'variations.game_version_id' => 'Restricts, so a Game version with Variations can\'t be deleted. Deleting a golfer deletes their Variations, never a Game.',
 ];
 
 /** @return Collection<int, object{table: string, column: string, references: string, on_delete: string}> */
@@ -73,14 +83,14 @@ function userIdCascadeFailures(Collection $tablesWithUserId, Collection $foreign
 }
 
 /**
+ * A table with a key into golfer-owned rows holds detail rows they own, and so on down.
+ *
  * @param  Collection<int, string>  $tablesWithUserId
  * @param  Collection<int, object{table: string, column: string, references: string, on_delete: string}>  $foreignKeys
- * @param  array<string, string>  $listed
- * @return list<string> what's wrong, one message per foreign key
+ * @return Collection<int, string>
  */
-function golferKeyCascadeFailures(Collection $tablesWithUserId, Collection $foreignKeys, array $listed): array
+function golferOwnedTables(Collection $tablesWithUserId, Collection $foreignKeys): Collection
 {
-    // A table with a key into golfer-owned rows holds detail rows they own, and so on down.
     $golferOwned = $tablesWithUserId;
     do {
         $before = $golferOwned->count();
@@ -88,6 +98,19 @@ function golferKeyCascadeFailures(Collection $tablesWithUserId, Collection $fore
             ->merge($foreignKeys->filter(fn ($key) => $golferOwned->contains($key->references))->pluck('table'))
             ->unique();
     } while ($golferOwned->count() > $before);
+
+    return $golferOwned;
+}
+
+/**
+ * @param  Collection<int, string>  $tablesWithUserId
+ * @param  Collection<int, object{table: string, column: string, references: string, on_delete: string}>  $foreignKeys
+ * @param  array<string, string>  $listed
+ * @return list<string> what's wrong, one message per foreign key
+ */
+function golferKeyCascadeFailures(Collection $tablesWithUserId, Collection $foreignKeys, array $listed): array
+{
+    $golferOwned = golferOwnedTables($tablesWithUserId, $foreignKeys);
 
     $golferKeys = $foreignKeys
         ->filter(fn ($key) => $golferOwned->contains($key->references))
@@ -109,6 +132,37 @@ function golferKeyCascadeFailures(Collection $tablesWithUserId, Collection $fore
         ->all();
 }
 
+/**
+ * @param  Collection<int, string>  $tablesWithUserId
+ * @param  Collection<int, object{table: string, column: string, references: string, on_delete: string}>  $foreignKeys
+ * @param  array<string, string>  $listed
+ * @return list<string> what's wrong, one message per foreign key
+ */
+function sharedKeyCascadeFailures(Collection $tablesWithUserId, Collection $foreignKeys, array $listed): array
+{
+    $golferOwned = golferOwnedTables($tablesWithUserId, $foreignKeys);
+
+    // Keys to users are the user_id keys the first check covers.
+    $sharedKeys = $foreignKeys
+        ->filter(fn ($key) => $golferOwned->contains($key->table) && ! $golferOwned->contains($key->references) && $key->references !== 'users')
+        ->keyBy(fn ($key) => "{$key->table}.{$key->column}");
+
+    $stale = collect(array_keys($listed))
+        ->map(fn ($name) => match ($sharedKeys->get($name)?->on_delete) {
+            null => "{$name} is listed in \$sharedKeysWithoutCascade, but is no foreign key from a golfer-owned table out to a shared one: take it off the list.",
+            'CASCADE' => "{$name} is listed in \$sharedKeysWithoutCascade, but cascades: take it off the list.",
+            default => null,
+        });
+
+    return $sharedKeys
+        ->reject(fn ($key, $name) => $key->on_delete === 'CASCADE' || array_key_exists($name, $listed))
+        ->map(fn ($key, $name) => "{$name} → {$key->references} is ON DELETE {$key->on_delete}: list {$name} in \$sharedKeysWithoutCascade with the reason, or add cascadeOnDelete().")
+        ->merge($stale)
+        ->filter()
+        ->values()
+        ->all();
+}
+
 /** A foreign key as information_schema describes it, for checking the checks. */
 function foreignKey(string $table, string $column, string $references, string $onDelete): object
 {
@@ -121,6 +175,25 @@ it('cascades every golfer-owned table from users', function () use ($userIdWitho
 
 it('cascades every foreign key into a golfer-owned table', function () use ($foreignKeysWithoutCascade) {
     expect(golferKeyCascadeFailures(tablesWithUserId(), schemaForeignKeys(), $foreignKeysWithoutCascade))->toBe([]);
+});
+
+it('lists every foreign key from a golfer-owned table out to a shared one that doesn\'t cascade', function () use ($sharedKeysWithoutCascade) {
+    expect(sharedKeyCascadeFailures(tablesWithUserId(), schemaForeignKeys(), $sharedKeysWithoutCascade))->toBe([]);
+});
+
+it('fails on a key out to a shared table that restricts unlisted, or a listed one that cascades or has gone', function () {
+    $keys = collect([
+        foreignKey('rounds', 'user_id', 'users', 'CASCADE'),
+        foreignKey('rounds', 'course_id', 'courses', 'RESTRICT'),
+        foreignKey('round_stats', 'round_id', 'rounds', 'CASCADE'),
+        foreignKey('round_stats', 'stat_id', 'stats', 'CASCADE'),
+    ]);
+
+    expect(sharedKeyCascadeFailures(collect(['rounds']), $keys, ['round_stats.stat_id' => 'a reason', 'rounds.gone_id' => 'a reason']))->toBe([
+        'rounds.course_id → courses is ON DELETE RESTRICT: list rounds.course_id in $sharedKeysWithoutCascade with the reason, or add cascadeOnDelete().',
+        'round_stats.stat_id is listed in $sharedKeysWithoutCascade, but cascades: take it off the list.',
+        'rounds.gone_id is listed in $sharedKeysWithoutCascade, but is no foreign key from a golfer-owned table out to a shared one: take it off the list.',
+    ]);
 });
 
 it('counts a detail table without a user_id as golfer-owned, so its key to its parent cascades', function () {

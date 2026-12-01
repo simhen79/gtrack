@@ -1,7 +1,6 @@
 import { TrashBin } from '@gravity-ui/icons';
 import type { CourseData, OldSpellingData } from '@gtrack/types';
 import {
-    Alert,
     Button,
     Card,
     FieldError,
@@ -35,7 +34,7 @@ type Props = {
     spellings: OldSpellingData[];
     /** The flyout is open on a new Course. */
     adding: boolean;
-    /** The old spelling a new Course is added for, from "New course" on Old spellings. */
+    /** The old spelling a new Course is added for, from "Add a Course" on Old spellings. */
     spelling: string | null;
 };
 
@@ -192,10 +191,15 @@ function CourseList({
     );
 }
 
-/** Each course name typed on old Rounds, with a guessed Course, a search for another, and New course. */
+/** Each course name typed on old Rounds, with a guessed Course, a search for another, and Add a Course. */
 function Spellings({ spellings }: { spellings: OldSpellingData[] }) {
     const { errors } = usePage<SharedProps>().props;
-    const map = (spelling: string, courseId: string) => router.post(`${INDEX}/spellings`, { spelling, course_id: courseId }, { preserveScroll: true });
+    // A refusal goes under the row it was for, so remember which that was.
+    const [mapping, setMapping] = useState<string | null>(null);
+    const map = (spelling: string, courseId: string) => {
+        setMapping(spelling);
+        router.post(`${INDEX}/spellings`, { spelling, course_id: courseId }, { preserveScroll: true });
+    };
 
     return (
         <Card>
@@ -206,23 +210,21 @@ function Spellings({ spellings }: { spellings: OldSpellingData[] }) {
                 </Card.Description>
             </Card.Header>
             <Card.Content className="flex flex-col gap-1.5">
-                {errors.course_id && (
-                    <Alert status="danger">
-                        <Alert.Content>
-                            <Alert.Title>{errors.course_id}</Alert.Title>
-                        </Alert.Content>
-                    </Alert>
-                )}
                 {spellings.length === 0 && <p className="text-muted">Every old Round is on a Course.</p>}
                 {spellings.map((spelling) => (
-                    <SpellingRow key={spelling.spelling} spelling={spelling} onMap={(courseId) => map(spelling.spelling, courseId)} />
+                    <SpellingRow
+                        key={spelling.spelling}
+                        spelling={spelling}
+                        error={mapping === spelling.spelling ? errors.course_id : undefined}
+                        onMap={(courseId) => map(spelling.spelling, courseId)}
+                    />
                 ))}
             </Card.Content>
         </Card>
     );
 }
 
-function SpellingRow({ spelling, onMap }: { spelling: OldSpellingData; onMap: (courseId: string) => void }) {
+function SpellingRow({ spelling, error, onMap }: { spelling: OldSpellingData; error?: string; onMap: (courseId: string) => void }) {
     const [typed, setTyped] = useState('');
     const rounds = spelling.rounds === 1 ? '1 Round' : `${spelling.rounds} Rounds`;
     const golfers = spelling.golfers === 1 ? '1 golfer' : `${spelling.golfers} golfers`;
@@ -248,13 +250,14 @@ function SpellingRow({ spelling, onMap }: { spelling: OldSpellingData; onMap: (c
                 onInputChange={setTyped}
                 picked={null}
                 onPick={(course) => onMap(course.id)}
+                error={error}
             />
             <Button
                 size="sm"
                 variant="ghost"
                 onPress={() => router.get(`${INDEX}/create`, { spelling: spelling.spelling }, { preserveScroll: true, preserveState: true })}
             >
-                New course
+                Add a Course
             </Button>
         </div>
     );

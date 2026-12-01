@@ -32,7 +32,7 @@ class CoursesController extends Controller
                 ->through(CourseData::fromCourse(...)),
             'spellings' => OldSpellingData::unmapped(),
             'adding' => $request->routeIs('admin.courses.create'),
-            // "New course" on Old spellings opens the flyout on that spelling.
+            // "Add a Course" on Old spellings opens the flyout on that spelling.
             'spelling' => $request->query('spelling'),
         ]);
     }

@@ -45,7 +45,7 @@ it('maps a spelling onto a Course for every golfer\'s Rounds, keeping their type
             ->where('rounds.0.tees', $tees));
     }
 
-    // "New course" opens the flyout on the spelling, then adds the Course and maps the spelling onto it in one save.
+    // "Add a Course" on a spelling opens the flyout on it, then adds the Course and maps the spelling onto it in one save.
     $this->actingAs(admin())->get('/admin/courses/create?spelling=Houghton')->assertInertia(fn ($page) => $page
         ->where('adding', true)
         ->where('spelling', 'Houghton'));
