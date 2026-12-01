@@ -33,7 +33,7 @@ it('shares the signed-in user\'s permission names with every page', function () 
 
     $this->actingAs(admin())->get('/')
         ->assertInertia(fn (Assert $page) => $page->where('auth.permissions', fn ($names) => collect($names)->sort()->values()->all() === [
-            'catalogue.read', 'catalogue.write', 'drafts.manage', 'usage.read_all', 'users.manage',
+            'catalogue.read', 'catalogue.write', 'courses.manage', 'drafts.manage', 'usage.read_all', 'users.manage',
         ]));
 });
 

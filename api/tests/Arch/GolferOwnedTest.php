@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Concerns\BelongsToGolfer;
+use App\Models\Course;
+use App\Models\CourseTee;
 use App\Models\DistanceGroup;
 use App\Models\Drill;
 use App\Models\Facility;
@@ -32,6 +34,8 @@ $shared = [
     GameLevelSetting::class,
     StartingLevel::class,
     Drill::class,
+    Course::class,
+    CourseTee::class,
     // Plain Variations are shared and LLM-written ones are a golfer's, so its own
     // MineOrPlainScope stands in for BelongsToGolfer.
     Variation::class,

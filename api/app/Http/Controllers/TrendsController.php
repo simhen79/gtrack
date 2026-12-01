@@ -32,7 +32,7 @@ class TrendsController extends Controller
             abort(404);
         }
 
-        $rounds = Round::with('sgBands')->where('baseline_id', $baseline?->id)->oldest('played_on')->oldest()->get();
+        $rounds = Round::with('sgBands', 'course')->where('baseline_id', $baseline?->id)->oldest('played_on')->oldest()->get();
         $bands = SgBand::inOrder()->get();
 
         return Inertia::render('trends/index', [

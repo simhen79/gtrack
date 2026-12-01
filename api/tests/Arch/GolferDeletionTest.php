@@ -19,6 +19,9 @@ $userIdWithoutCascade = [
 // Fail closed: a foreign key between two golfer-owned tables cascades unless it's
 // listed here, with the reason and where deletion handles it in order. A detail
 // table without a user_id counts as golfer-owned through its key to its parent.
+// Keys out to shared tables aren't checked here, so rounds.course_id and rounds.course_tee_id,
+// which restrict deleting a Course or Tee a Round uses, aren't listed: deleting a golfer
+// deletes their Rounds and never reaches the shared Courses.
 $foreignKeysWithoutCascade = [
     'rounds.baseline_id' => 'Restricts, so a Baseline with Rounds can\'t be deleted. AccountController::destroy() deletes the golfer\'s Rounds before the user.',
     'settings.default_baseline_id' => 'Sets null: deleting a Baseline mustn\'t delete the settings. It never holds deletion back, and settings cascade from users.',

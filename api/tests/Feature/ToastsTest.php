@@ -26,7 +26,7 @@ it('confirms an edited Round with a Toast', function () {
     $baseline = $this->get("/rounds/{$id}/edit")->inertiaProps('round.baseline_id');
 
     $this->followingRedirects()
-        ->put("/rounds/{$id}", roundFields(['baseline_id' => $baseline, 'course_name' => 'Glendower']))
+        ->put("/rounds/{$id}", roundFields(['baseline_id' => $baseline, 'course_id' => course('Glendower', 'Gauteng')->id, 'course_tee_id' => null]))
         ->assertInertia(fn (Assert $page) => $page->hasFlash('toast', successToast('Round saved', 'Glendower')));
 });
 

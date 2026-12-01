@@ -2,12 +2,14 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\CatalogueController;
+use App\Http\Controllers\Admin\CoursesController;
 use App\Http\Controllers\Admin\DraftsController;
 use App\Http\Controllers\Admin\DrillsController;
 use App\Http\Controllers\Admin\GamesController;
 use App\Http\Controllers\Admin\StartingLevelsController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Auth\EmailCodeController;
+use App\Http\Controllers\CourseSearchController;
 use App\Http\Controllers\FallbackHandicapController;
 use App\Http\Controllers\PracticeGroundsController;
 use App\Http\Controllers\RoundsController;
@@ -18,6 +20,7 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::inertia('/', 'home');
     Route::inertia('/settings', 'settings/index');
     Route::resource('rounds', RoundsController::class)->except('show');
+    Route::get('/courses', [CourseSearchController::class, 'index']);
     Route::get('/trends', [TrendsController::class, 'index']);
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');
     Route::post('/practice-grounds/{practice_ground}/archive', [PracticeGroundsController::class, 'archive'])->name('practice-grounds.archive');
@@ -67,4 +70,13 @@ Route::middleware(['auth', 'golfer.settings', 'can:catalogue.write'])->prefix('a
 Route::middleware(['auth', 'golfer.settings', 'can:drafts.manage'])->prefix('admin')->name('admin.')->group(function () {
     Route::post('/drafts/{draft}/approve', [DraftsController::class, 'approve'])->name('drafts.approve');
     Route::delete('/drafts/{draft}', [DraftsController::class, 'destroy'])->name('drafts.destroy');
+});
+
+Route::middleware(['auth', 'golfer.settings', 'can:courses.manage'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/courses', [CoursesController::class, 'index'])->name('courses.index');
+    Route::get('/courses/create', [CoursesController::class, 'index'])->name('courses.create');
+    Route::post('/courses', [CoursesController::class, 'store'])->name('courses.store');
+    Route::post('/courses/spellings', [CoursesController::class, 'mapSpelling'])->name('courses.spellings');
+    Route::put('/courses/{course}', [CoursesController::class, 'update'])->name('courses.update');
+    Route::delete('/courses/{course}', [CoursesController::class, 'destroy'])->name('courses.destroy');
 });
