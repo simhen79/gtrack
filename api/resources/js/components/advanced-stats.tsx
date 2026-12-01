@@ -14,7 +14,7 @@ const missField = (side: MissSide) => `approach_miss_${side}_percent` as const;
 /** Which advanced stats belong to each SG Category. Approach and Putting also have distance bands. */
 export const CATEGORY_STATS: Record<SgCategory, (keyof RoundStatsData)[]> = {
     off_the_tee: ['fairways_hit_percent', 'fairways_missed_left_percent', 'fairways_missed_right_percent', 'penalties'],
-    approach: MISS_SIDES.map(missField),
+    approach: ['greens_in_regulation_percent', ...MISS_SIDES.map(missField)],
     short_game: ['up_and_downs_percent', 'sand_saves_percent'],
     putting: [],
 };
@@ -28,7 +28,7 @@ const NAMES: Record<SgCategory, string> = {
 
 const OFFERS: Record<SgCategory, string> = {
     off_the_tee: 'Fairways and penalties',
-    approach: 'Miss cross and Strokes Gained by distance',
+    approach: 'Greens in Regulation, miss cross and Strokes Gained by distance',
     short_game: 'Up and downs and sand saves',
     putting: 'Strokes Gained by distance',
 };
@@ -93,9 +93,9 @@ export function AdvancedButton(props: { category: SgCategory; summary: string; e
 
 /**
  * One SG Category's optional advanced stats, in a panel from the right on a wide screen and
- * a sheet from the bottom narrower: Off the Tee fairways and penalties, the Approach miss cross,
- * up and downs and sand saves, and Approach and Putting by distance band. Every stat but
- * penalties is a percentage. Once any distance band is entered, the category's Strokes Gained
+ * a sheet from the bottom narrower: Off the Tee fairways and penalties, Approach Greens in
+ * Regulation and the miss cross, up and downs and sand saves, and Approach and Putting by
+ * distance band. Every stat but penalties is a percentage. Once any distance band is entered, the category's Strokes Gained
  * is the sum of its bands; otherwise the value typed for it stands. Values save with the Round.
  *
  * Values aren't clamped as they're typed: one out of range stays as typed, and the
@@ -200,6 +200,7 @@ function AdvancedBody({ category, stats, onStatChange, sgBands, bands, onBandCha
         ),
         approach: (
             <>
+                <div className="grid grid-cols-2 items-start gap-3">{stat('greens_in_regulation_percent', 'Greens in Regulation')}</div>
                 <div className="flex flex-col items-center gap-2">
                     <span className="self-start text-[13px] font-bold text-muted">Miss cross, % of misses</span>
                     <MissCross

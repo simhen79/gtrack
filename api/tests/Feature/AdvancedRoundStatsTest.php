@@ -16,6 +16,7 @@ function advancedStats(array $overrides = []): array
         'fairways_missed_left_percent' => 29,
         'fairways_missed_right_percent' => 14,
         'penalties' => 1,
+        'greens_in_regulation_percent' => 56,
         'approach_miss_long_percent' => 12,
         'approach_miss_short_percent' => 31,
         'approach_miss_left_percent' => 18,
@@ -141,6 +142,13 @@ it('takes the typed total again once every band of an SG Category is cleared', f
         ->where('round.bands', [$putting['0–1 m'] => '0.30']));
 });
 
+it('saves Greens in Regulation from 0 to 100 and opens it on Edit Round, left blank as null', function (?int $greens) {
+    $this->actingAs(golfer());
+    $id = enterRound(['stats' => advancedStats(['greens_in_regulation_percent' => $greens])]);
+
+    $this->get("/rounds/{$id}/edit")->assertInertia(fn ($page) => $page->where('round.stats.greens_in_regulation_percent', $greens));
+})->with(['blank' => null, '0%' => 0, '56%' => 56, '100%' => 100]);
+
 it('refuses advanced stats out of range, and keeps the Round unsaved', function (array $stats, string $field, string $message) {
     $this->actingAs(golfer())
         ->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'stats' => advancedStats($stats)]))
@@ -152,6 +160,8 @@ it('refuses advanced stats out of range, and keeps the Round unsaved', function 
     'a percentage above 100' => [['approach_miss_short_percent' => 101], 'stats.approach_miss_short_percent', 'Approach misses short can’t be more than 100%.'],
     'up and downs above 100%' => [['up_and_downs_percent' => 101], 'stats.up_and_downs_percent', 'Up and downs can’t be more than 100%.'],
     'sand saves above 100%' => [['sand_saves_percent' => 101], 'stats.sand_saves_percent', 'Sand saves can’t be more than 100%.'],
+    'Greens in Regulation above 100%' => [['greens_in_regulation_percent' => 101], 'stats.greens_in_regulation_percent', 'Greens in Regulation can’t be more than 100%.'],
+    'negative Greens in Regulation' => [['greens_in_regulation_percent' => -1], 'stats.greens_in_regulation_percent', 'Greens in Regulation can’t be negative.'],
     'fairways hit above 100%' => [['fairways_hit_percent' => 101], 'stats.fairways_hit_percent', 'Fairways hit can’t be more than 100%.'],
 ]);
 

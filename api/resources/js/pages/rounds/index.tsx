@@ -177,7 +177,10 @@ function AdvancedDetail({ stats, bands, sgBands }: { stats: RoundStatsData; band
         },
         {
             key: 'app',
-            stats: (['long', 'short', 'left', 'right'] as const).flatMap((side) => percent(`Missed ${side}`, stats[`approach_miss_${side}_percent`])),
+            stats: [
+                ...percent('Greens in Regulation', stats.greens_in_regulation_percent),
+                ...(['long', 'short', 'left', 'right'] as const).flatMap((side) => percent(`Missed ${side}`, stats[`approach_miss_${side}_percent`])),
+            ],
             bands: bandsOf('approach'),
         },
         {
