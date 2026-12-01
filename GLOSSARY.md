@@ -30,6 +30,10 @@ _Avoid_: Area, skill area, Around the Green
 The standard of golfer that Strokes Gained is measured against, such as Tour, scratch or a handicap level.
 _Avoid_: Benchmark, par
 
+**Greens in Regulation**:
+The percentage of a Round's holes where the ball was on the green in two strokes fewer than par or better, recorded as an optional advanced Approach stat.
+_Avoid_: GIR (in UI copy), green %, greens hit
+
 ### In practice
 
 **Practice Session**:
