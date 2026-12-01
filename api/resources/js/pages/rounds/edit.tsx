@@ -14,6 +14,9 @@ import type { ShellProps } from '../../layouts/app-shell';
 import { useFocusFirstError } from '../../lib/forms';
 import { useMediaQuery } from '../../lib/media';
 import { sgForServer, sumSg } from '../../lib/strokes-gained';
+import { PrototypeSwitcher, useVariant } from '../../components/prototype-switcher';
+import { PrototypeCourseField, PrototypeTeesField, VARIANTS, type CourseForm } from '../../prototype/courses/round-fields';
+import { PrototypeJump } from '../../prototype/courses/jump';
 
 const SG_CATEGORIES = [
     { field: 'sg_off_the_tee', key: 'ott', category: 'off_the_tee', label: 'Off the Tee' },
@@ -67,6 +70,9 @@ export default function EditRound({ round, baselines, courses, sg_bands }: Props
         <>
             <Head title={form.editing ? 'Edit Round' : 'Enter a Round'} />
             {wide ? <WideEntry form={form} baselines={baselines} /> : <NarrowEntry form={form} baselines={baselines} />}
+            {/* PROTOTYPE (#64): the Course and Tees fields per variant. */}
+            <PrototypeJump to="/prototype/admin/courses" label="Admin › Courses" />
+            <PrototypeSwitcher variants={[...VARIANTS]} current={useVariant(VARIANTS.map((v) => v.key))} />
         </>
     );
 }
@@ -535,11 +541,15 @@ function BaselinePicker({ form, baselines, compact = false }: { form: RoundForm;
 
 /** The course, typed or picked from the golfer's earlier Rounds. */
 function CoursePicker({ form }: { form: RoundForm }) {
+    const variant = useVariant(VARIANTS.map((v) => v.key));
+    if (import.meta.env.DEV) return <PrototypeCourseField form={form as unknown as CourseForm} variant={variant} />;
     return <SuggestField form={form} name="course_name" label="Course" options={form.courses.map((course) => course.name)} isRequired />;
 }
 
 /** The tees, typed or picked from those the golfer played the chosen course from. */
 function TeesPicker({ form }: { form: RoundForm }) {
+    const variant = useVariant(VARIANTS.map((v) => v.key));
+    if (import.meta.env.DEV && variant !== 'A') return <PrototypeTeesField form={form as unknown as CourseForm} variant={variant} />;
     const tees = form.courses.find((course) => course.name === form.data.course_name)?.tees ?? [];
 
     // Keyed by course: the suggestions are read when the field mounts, so a new course remounts it.

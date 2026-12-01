@@ -25,6 +25,8 @@ export const adminNav: (NavItem & { permission: string })[] = [
     { label: 'Users', href: '/admin/users', icon: Persons, permission: 'users.manage' },
     { label: 'Catalogue', href: '/admin/catalogue', icon: BookOpen, permission: 'catalogue.write', within: ['/admin/drills', '/admin/games'] },
     { label: 'Starting Levels', href: '/admin/starting-levels', icon: Layers, permission: 'catalogue.write' },
+    // PROTOTYPE (#64).
+    { label: 'Courses', href: '/prototype/admin/courses', icon: MapPin, permission: 'catalogue.write' },
 ];
 
 /** The admin pages this golfer's permissions open, or none for a golfer who isn't an admin. */

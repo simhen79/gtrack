@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\CourseData;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\CatalogueController;
 use App\Http\Controllers\Admin\DraftsController;
@@ -22,6 +23,13 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');
     Route::post('/practice-grounds/{practice_ground}/archive', [PracticeGroundsController::class, 'archive'])->name('practice-grounds.archive');
     Route::post('/practice-grounds/{practice_ground}/restore', [PracticeGroundsController::class, 'restore'])->name('practice-grounds.restore');
+
+    // PROTOTYPE (#64), local only: Admin › Courses variants, kept on the prototype/64-courses branch.
+    if (app()->environment('local')) {
+        Route::get('/prototype/admin/courses', fn () => Inertia\Inertia::render('prototype/admin-courses', [
+            'courses' => CourseData::played(),
+        ]));
+    }
 });
 
 Route::middleware('auth')->group(function () {
