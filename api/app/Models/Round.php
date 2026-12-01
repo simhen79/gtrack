@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Enums\SgCategory;
 use App\Models\Concerns\BelongsToGolfer;
+use App\Models\Scopes\GolferScope;
 use Database\Factories\RoundFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -21,7 +23,7 @@ class Round extends Model
     public const SG_FIELDS = ['sg_off_the_tee', 'sg_approach', 'sg_short_game', 'sg_putting'];
 
     protected $fillable = [
-        'baseline_id', 'played_on', 'course_name', 'tees', 'holes', 'par', 'score',
+        'baseline_id', 'played_on', 'course_id', 'course_tee_id', 'holes', 'par', 'score',
         'handicap_index', 'course_handicap', ...self::SG_FIELDS,
     ];
 
@@ -47,6 +49,39 @@ class Round extends Model
     public function baseline(): BelongsTo
     {
         return $this->belongsTo(Baseline::class);
+    }
+
+    /**
+     * @return BelongsTo<Course, $this>
+     */
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
+    }
+
+    /**
+     * @return BelongsTo<CourseTee, $this>
+     */
+    public function tee(): BelongsTo
+    {
+        return $this->belongsTo(CourseTee::class, 'course_tee_id');
+    }
+
+    /**
+     * Every golfer's Rounds, past the golfer scope: only for an admin's upkeep of the shared
+     * Courses, which counts and maps Rounds across golfers. Never for showing a golfer's data.
+     *
+     * @return Builder<self>
+     */
+    public static function acrossGolfers(): Builder
+    {
+        return static::withoutGlobalScope(GolferScope::class);
+    }
+
+    /** The Course's name, or for a Round from before the list, the course as it was typed. */
+    public function courseName(): string
+    {
+        return $this->course->name ?? $this->course_name;
     }
 
     /**

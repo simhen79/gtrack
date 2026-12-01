@@ -1,9 +1,12 @@
 <?php
 
 use App\Auth\CurrentGolfer;
+use App\Models\Baseline;
+use App\Models\Course;
 use App\Models\DistanceGroup;
 use App\Models\Facility;
 use App\Models\Feature;
+use App\Models\Round;
 use App\Models\User;
 use App\Notifications\SignInCode;
 use Illuminate\Database\Eloquent\Model;
@@ -180,6 +183,41 @@ function tablesWithUserId(): Collection
 }
 
 /**
+ * A Course on the shared list, with Tees given as name => [holes, par], made once per name and area.
+ *
+ * @param  array<string, array{int, int|null}>  $tees
+ */
+function course(string $name = 'Royal Johannesburg East', string $area = 'Gauteng', array $tees = ['White' => [18, 72], 'Blue' => [18, 72]]): Course
+{
+    $course = Course::firstOrCreate(['name' => $name, 'area' => $area]);
+    if ($course->wasRecentlyCreated) {
+        foreach (array_keys($tees) as $position => $tee) {
+            $course->tees()->create(['position' => $position, 'name' => $tee, 'holes' => $tees[$tee][0], 'par' => $tees[$tee][1]]);
+        }
+    }
+
+    return $course->load('tees');
+}
+
+/** A Tee of a Course made by course(). */
+function teeId(Course $course, string $name): string
+{
+    return $course->tees->firstWhere('name', $name)->id;
+}
+
+/**
+ * A Round from before the list of Courses, with the course and tees as the golfer typed them.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function oldRound(User $golfer, array $attributes = []): Round
+{
+    app(CurrentGolfer::class)->set($golfer);
+
+    return Round::factory()->create(['baseline_id' => Baseline::first() ?? Baseline::factory(), ...$attributes]);
+}
+
+/**
  * A complete Round as the entry form posts it.
  *
  * @param  array<string, mixed>  $overrides
@@ -189,8 +227,8 @@ function roundFields(array $overrides = []): array
 {
     return [
         'played_on' => '2026-11-15',
-        'course_name' => 'Royal Johannesburg East',
-        'tees' => 'White',
+        'course_id' => course()->id,
+        'course_tee_id' => teeId(course(), 'White'),
         'holes' => 18,
         'par' => 72,
         'score' => 84,

@@ -19,8 +19,16 @@ games: GameVersionData[],
 drills: DrillData[],
 };
 export type CourseData = {
+id: string,
 name: string,
-tees: string[],
+area: string,
+tees: CourseTeeData[],
+};
+export type CourseTeeData = {
+id: string,
+name: string,
+holes: number,
+par: number | null,
 };
 export type CursorPaginatedDataCollection<TKey, TValue> = CursorPaginator<TKey, TValue>;
 export type CursorPaginator<TKey, TValue> = {
@@ -135,6 +143,12 @@ email: string,
 name: string | null,
 permissions: string[],
 };
+export type OldSpellingData = {
+spelling: string,
+rounds: number,
+golfers: number,
+guess: RoundCourseData | null,
+};
 export type PaginatedDataCollection<TKey, TValue> = LengthAwarePaginator<TKey, TValue>;
 export type PracticeGroundData = {
 id: string,
@@ -150,11 +164,17 @@ archived: PracticeGroundData[],
 facilities: FacilityData[],
 };
 export type Role = 'admin' | 'golfer';
+export type RoundCourseData = {
+id: string,
+name: string,
+area: string,
+};
 export type RoundFormData = {
 id: string | null,
 played_on: string,
 course_name: string,
-tees: string | null,
+course: CourseData | null,
+course_tee_id: string | null,
 holes: number | null,
 par: number | null,
 score: number | null,
@@ -185,6 +205,9 @@ export type RoundSummaryData = {
 id: string,
 played_on: string,
 course_name: string,
+course: RoundCourseData | null,
+tee: RoundTeeData | null,
+tees: string | null,
 holes: number,
 score: number,
 baseline: string,
@@ -195,6 +218,10 @@ sg_short_game: string,
 sg_putting: string,
 stats: RoundStatsData,
 bands: Record<string, string>,
+};
+export type RoundTeeData = {
+id: string,
+name: string,
 };
 export type ScoreBetter = 'higher' | 'lower';
 export type ScoreEntry = 'counter' | 'pad' | 'timer';

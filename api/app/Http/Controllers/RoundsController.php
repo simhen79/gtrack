@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Data\BaselineData;
-use App\Data\CourseData;
 use App\Data\RoundFormData;
 use App\Data\RoundSummaryData;
 use App\Data\SgBandData;
@@ -23,7 +22,7 @@ class RoundsController extends Controller
     public function index(): Response
     {
         return Inertia::render('rounds/index', [
-            'rounds' => Round::with('baseline', 'stats', 'sgBands')->latest('played_on')->latest()->get()->map(RoundSummaryData::fromRound(...)),
+            'rounds' => Round::with('baseline', 'course', 'tee', 'stats', 'sgBands')->latest('played_on')->latest()->get()->map(RoundSummaryData::fromRound(...)),
             'sg_bands' => $this->sgBands(),
         ]);
     }
@@ -34,23 +33,23 @@ class RoundsController extends Controller
 
         return $this->form(RoundFormData::carriedOver(
             now($settings->timezone)->toDateString(),
-            Round::latest('played_on')->latest()->first(),
+            Round::with('course.tees')->latest('played_on')->latest()->first(),
             $settings->default_baseline_id,
         ), $settings);
     }
 
     public function store(RoundRequest $request): RedirectResponse
     {
-        DB::transaction(fn () => Round::create($this->roundAttributes($request))
+        $round = DB::transaction(fn () => tap(Round::create($this->roundAttributes($request)))
             ->saveAdvancedStats($request->validated('stats') ?? [], $request->validated('bands') ?? []));
-        $this->toast('Round saved', $request->validated('course_name'));
+        $this->toast('Round saved', $round->courseName());
 
         return to_route('rounds.index');
     }
 
     public function edit(Round $round): Response
     {
-        return $this->form(RoundFormData::fromRound($round), Setting::sole());
+        return $this->form(RoundFormData::fromRound($round->load('course.tees')), Setting::sole());
     }
 
     public function update(RoundRequest $request, Round $round): RedirectResponse
@@ -59,7 +58,7 @@ class RoundsController extends Controller
             $round->update($this->roundAttributes($request));
             $round->saveAdvancedStats($request->validated('stats') ?? [], $request->validated('bands') ?? []);
         });
-        $this->toast('Round saved', $round->course_name);
+        $this->toast('Round saved', $round->refresh()->courseName());
 
         return to_route('rounds.index');
     }
@@ -67,7 +66,7 @@ class RoundsController extends Controller
     public function destroy(Round $round): RedirectResponse
     {
         $round->delete();
-        $this->toast('Round deleted', $round->course_name);
+        $this->toast('Round deleted', $round->courseName());
 
         return to_route('rounds.index');
     }
@@ -81,7 +80,6 @@ class RoundsController extends Controller
                 $baseline->name,
                 $baseline->id === $settings->default_baseline_id,
             )),
-            'courses' => CourseData::played(),
             'sg_bands' => $this->sgBands(),
         ]);
     }

@@ -1,9 +1,10 @@
 import { Button, Card, ComboBox, FieldError, Input, Label, Link, ListBox, NumberField, TextField, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import { parseSG } from '@gtrack/design';
-import type { BaselineData, CourseData, RoundFormData, RoundStatsData, SgBandData, SgCategory } from '@gtrack/types';
+import type { BaselineData, CourseData, CourseTeeData, RoundFormData, RoundStatsData, SgBandData, SgCategory } from '@gtrack/types';
 import { Head, useForm } from '@inertiajs/react';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AdvancedButton, AdvancedSheet, advancedErrorCount, advancedSummary } from '../../components/advanced-stats';
+import { CourseComboBox, teeDetail } from '../../components/course-combobox';
 import { DeleteRound } from '../../components/delete-round';
 import { RoundDate } from '../../components/round-date';
 import { SgCategoryBadge, type SgCategoryKey } from '../../components/sg-category';
@@ -24,7 +25,7 @@ const SG_CATEGORIES = [
 
 type SgField = (typeof SG_CATEGORIES)[number]['field'];
 
-const DETAIL_FIELDS = ['played_on', 'course_name', 'tees', 'holes', 'par', 'handicap_index', 'course_handicap'];
+const DETAIL_FIELDS = ['played_on', 'course_id', 'course_tee_id', 'holes', 'par', 'handicap_index', 'course_handicap'];
 
 /** Picks the new-Baseline text field instead of an existing Baseline. */
 const NEW_BASELINE = 'new';
@@ -48,7 +49,7 @@ const WIDE = '(min-width: 80rem)';
 /** From here the advanced stats open in a panel from the right rather than a sheet from the bottom. */
 const TABLET = '(min-width: 48rem)';
 
-type Props = { round: RoundFormData; baselines: BaselineData[]; courses: CourseData[]; sg_bands: SgBandData[] };
+type Props = { round: RoundFormData; baselines: BaselineData[]; sg_bands: SgBandData[] };
 
 type RoundForm = ReturnType<typeof useRoundForm>;
 
@@ -59,9 +60,9 @@ type RoundForm = ReturnType<typeof useRoundForm>;
  * Strokes Gained on the keypad, with the carried-over details folded under one line, and a list
  * of the SG Categories below that opens each one's advanced stats in a sheet from the bottom.
  */
-export default function EditRound({ round, baselines, courses, sg_bands }: Props) {
+export default function EditRound({ round, baselines, sg_bands }: Props) {
     const wide = useMediaQuery(WIDE);
-    const form = useRoundForm(round, baselines, courses, sg_bands);
+    const form = useRoundForm(round, baselines, sg_bands);
 
     return (
         <>
@@ -78,12 +79,13 @@ EditRound.layout = ({ round }: Props) => ({ title: round.id === null ? 'Enter a 
  * Putting is entered, that SG Category's value is the sum of its bands, as the server
  * will save it.
  */
-function useRoundForm(round: RoundFormData, baselines: BaselineData[], courses: CourseData[], sgBands: SgBandData[]) {
+function useRoundForm(round: RoundFormData, baselines: BaselineData[], sgBands: SgBandData[]) {
     const editing = round.id !== null;
     const form = useForm({
         played_on: round.played_on,
         course_name: round.course_name,
-        tees: round.tees ?? '',
+        course: round.course,
+        course_tee_id: round.course_tee_id,
         holes: round.holes ?? 18,
         par: round.par?.toString() ?? '',
         score: round.score?.toString() ?? '',
@@ -124,12 +126,12 @@ function useRoundForm(round: RoundFormData, baselines: BaselineData[], courses: 
 
     const submit = (event?: FormEvent) => {
         event?.preventDefault();
-        form.transform(({ baseline_id, new_baseline, ...data }) => ({
+        form.transform(({ baseline_id, new_baseline, course, ...data }) => ({
             ...data,
+            course_id: course?.id ?? null,
             ...Object.fromEntries(SG_CATEGORIES.map(({ field }) => [field, sgForServer(sg(field))])),
             baseline_id: baseline_id === NEW_BASELINE ? null : baseline_id,
             new_baseline: baseline_id === NEW_BASELINE ? new_baseline : null,
-            tees: data.tees || null,
             par: data.par || null,
             bands: Object.fromEntries(enteredBands.map(([id, value]) => [id, sgForServer(value)])),
         }));
@@ -145,8 +147,9 @@ function useRoundForm(round: RoundFormData, baselines: BaselineData[], courses: 
         ...form,
         errors,
         editing,
-        courses,
         sgBands,
+        /** The Course's Tee picked, if any. */
+        tee: form.data.course?.tees.find((tee) => tee.id === form.data.course_tee_id) ?? null,
         locked,
         sg,
         total: sumSg(SG_CATEGORIES.map(({ field }) => sg(field))),
@@ -249,7 +252,7 @@ function NarrowEntry({ form, baselines }: { form: RoundForm; baselines: Baseline
     const tablet = useMediaQuery(TABLET);
     const firstOpen = SG_CATEGORIES.findIndex(({ field }) => form.locked[field] === null);
     const [activeSg, setActiveSg] = useState<number | null>(form.editing || firstOpen < 0 ? null : firstOpen);
-    const [showDetails, setShowDetails] = useState(form.data.course_name === '');
+    const [showDetails, setShowDetails] = useState(form.data.course === null);
     const detailsHaveErrors = DETAIL_FIELDS.some((field) => field in form.errors);
     const sgField = activeSg === null ? null : SG_CATEGORIES[activeSg].field;
     const nextAfter = (index: number) => {
@@ -354,7 +357,7 @@ function NarrowEntry({ form, baselines }: { form: RoundForm; baselines: Baseline
                                 <Card.Content className="flex flex-row items-center justify-between gap-3">
                                     <div className="text-sm">
                                         <p className="font-medium">
-                                            {[form.data.course_name, form.data.tees, `${form.data.holes} holes`].filter(Boolean).join(' · ')}
+                                            {[form.data.course_name, form.tee?.name, `${form.data.holes} holes`].filter(Boolean).join(' · ')}
                                         </p>
                                         <p className="text-muted">
                                             HI {form.data.handicap_index} · CH {form.data.course_handicap}
@@ -533,54 +536,79 @@ function BaselinePicker({ form, baselines, compact = false }: { form: RoundForm;
     );
 }
 
-/** The course, typed or picked from the golfer's earlier Rounds. */
+/**
+ * The Course, picked from the shared list as its name or area is typed. Typing past a picked
+ * Course's name unpicks it, and its Tee with it. A Course with one Tee fills that Tee in.
+ */
 function CoursePicker({ form }: { form: RoundForm }) {
-    return <SuggestField form={form} name="course_name" label="Course" options={form.courses.map((course) => course.name)} isRequired />;
+    const pick = (course: CourseData) => {
+        form.setData((data) => ({ ...data, course, course_name: course.name, course_tee_id: null }));
+        if (course.tees.length === 1) pickTee(form, course.tees[0]);
+    };
+
+    return (
+        <CourseComboBox
+            label="Course"
+            isRequired
+            inputValue={form.data.course_name}
+            onInputChange={(value) =>
+                form.setData((data) =>
+                    data.course?.name === value ? { ...data, course_name: value } : { ...data, course_name: value, course: null, course_tee_id: null },
+                )
+            }
+            picked={form.data.course}
+            onPick={pick}
+            error={form.errors.course_id}
+        />
+    );
 }
 
-/** The tees, typed or picked from those the golfer played the chosen course from. */
+/** Picking a Tee fills in holes, and par when the Tee has one; the golfer can still change both. */
+function pickTee(form: RoundForm, tee: CourseTeeData) {
+    form.setData((data) => ({ ...data, course_tee_id: tee.id, holes: tee.holes, par: tee.par === null ? data.par : String(tee.par) }));
+}
+
+/** The picked Course's Tees, each with its holes and par. */
 function TeesPicker({ form }: { form: RoundForm }) {
-    const tees = form.courses.find((course) => course.name === form.data.course_name)?.tees ?? [];
-
-    // Keyed by course: the suggestions are read when the field mounts, so a new course remounts it.
-    return <SuggestField key={form.data.course_name} form={form} name="tees" label="Tees (optional)" options={tees} />;
-}
-
-/** A text field that suggests earlier values as it's typed into, and takes a new one too. */
-function SuggestField(props: { form: RoundForm; name: 'course_name' | 'tees'; label: string; options: string[]; isRequired?: boolean }) {
-    const { form, name } = props;
+    const tees = form.data.course?.tees ?? [];
 
     return (
         <ComboBox
-            name={name}
-            allowsCustomValue
+            name="course_tee_id"
             menuTrigger="focus"
-            isRequired={props.isRequired}
-            isInvalid={name in form.errors}
-            inputValue={form.data[name]}
-            onInputChange={(value) => form.setData(name, value)}
-            defaultItems={props.options.map((option) => ({ id: option, name: option }))}
+            isDisabled={form.data.course === null}
+            isInvalid={'course_tee_id' in form.errors}
+            selectedKey={form.data.course_tee_id}
+            onSelectionChange={(key) => {
+                const tee = tees.find((option) => option.id === key);
+                if (tee) pickTee(form, tee);
+                else form.setData('course_tee_id', null);
+            }}
+            items={tees}
         >
-            <Label>{props.label}</Label>
+            <Label>Tees (optional)</Label>
             <ComboBox.InputGroup>
-                <Input />
-                {props.options.length > 0 && <ComboBox.Trigger />}
+                <Input placeholder={form.data.course === null ? 'Pick the Course first' : undefined} />
+                <ComboBox.Trigger />
             </ComboBox.InputGroup>
             <ComboBox.Popover>
                 <ListBox>
-                    {(item: { id: string; name: string }) => (
-                        <ListBox.Item id={item.id} textValue={item.name}>
-                            {item.name}
+                    {(tee: CourseTeeData) => (
+                        <ListBox.Item id={tee.id} textValue={tee.name}>
+                            <div className="flex flex-col">
+                                <span className="font-medium">{tee.name}</span>
+                                <span className="text-[12px] text-muted">{teeDetail(tee)}</span>
+                            </div>
                         </ListBox.Item>
                     )}
                 </ListBox>
             </ComboBox.Popover>
-            <FieldError>{form.errors[name]}</FieldError>
+            <FieldError>{form.errors.course_tee_id}</FieldError>
         </ComboBox>
     );
 }
 
-type TextFieldName = 'course_name' | 'tees' | 'handicap_index' | 'course_handicap' | 'par';
+type TextFieldName = 'handicap_index' | 'course_handicap' | 'par';
 
 function Field(props: { form: RoundForm; name: TextFieldName; label: string; inputMode?: 'decimal' | 'numeric'; isRequired?: boolean }) {
     const { form, name } = props;

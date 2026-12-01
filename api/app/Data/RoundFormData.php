@@ -16,8 +16,10 @@ class RoundFormData extends Data
     public function __construct(
         public ?string $id,
         public string $played_on,
+        /** What the Course field opens with: the Course's name, or on a Round from before the list, the course as typed. */
         public string $course_name,
-        public ?string $tees,
+        public ?CourseData $course,
+        public ?string $course_tee_id,
         public ?int $holes,
         public ?int $par,
         public ?int $score,
@@ -38,8 +40,9 @@ class RoundFormData extends Data
         return new self(
             $round->id,
             $round->played_on->toDateString(),
-            $round->course_name,
-            $round->tees,
+            $round->courseName(),
+            $round->course ? CourseData::fromCourse($round->course) : null,
+            $round->course_tee_id,
             $round->holes,
             $round->par,
             $round->score,
@@ -55,14 +58,20 @@ class RoundFormData extends Data
         );
     }
 
-    /** Course, holes, tees, par, handicaps and Baseline carry over; the day's numbers don't. */
+    /**
+     * Course, Tee, holes, par, handicaps and Baseline carry over; the day's numbers don't. The
+     * Course and Tee carry over only from a Round on a Course, not one from before the list.
+     */
     public static function carriedOver(string $today, ?Round $last, ?string $defaultBaselineId): self
     {
+        $course = $last?->course;
+
         return new self(
             null,
             $today,
-            $last->course_name ?? '',
-            $last?->tees,
+            $course->name ?? '',
+            $course ? CourseData::fromCourse($course) : null,
+            $course ? $last->course_tee_id : null,
             $last->holes ?? 18,
             $last?->par,
             null,
