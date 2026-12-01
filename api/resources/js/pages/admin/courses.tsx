@@ -400,7 +400,7 @@ function Editor({ course, spelling, onDone }: { course: CourseData | null; spell
                     <p className="text-[13px] text-muted">Par is optional. Changing a Tee doesn’t change the holes or par of Rounds already played from it.</p>
                 </div>
             </Sheet.Body>
-            <Sheet.Footer className="flex flex-col gap-2">
+            <Sheet.Footer className="flex flex-col items-stretch gap-2">
                 <div className="flex gap-2">
                     <Button variant="secondary" onPress={onDone}>
                         Cancel

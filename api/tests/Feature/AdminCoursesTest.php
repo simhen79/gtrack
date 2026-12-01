@@ -14,6 +14,7 @@ function courseFields(array $overrides = []): array
         'name' => 'Glendower',
         'area' => 'Edenvale',
         'tees' => [['name' => 'Blue', 'holes' => 18, 'par' => 72], ['name' => 'Red', 'holes' => 18, 'par' => null]],
+        'spelling' => null,
         ...$overrides,
     ];
 }

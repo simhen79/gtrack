@@ -72,6 +72,8 @@ export function CourseComboBox(props: {
             className={props.className}
             allowsCustomValue
             menuTrigger="input"
+            // Open while a search is on its way, or the first search's Courses would arrive with the menu shut.
+            allowsEmptyCollection={!settled}
             isRequired={props.isRequired}
             isInvalid={error !== undefined}
             inputValue={props.inputValue}
@@ -90,7 +92,7 @@ export function CourseComboBox(props: {
             {/* HeroUI hides a Description while the field is invalid, so the reason goes in FieldError. */}
             {props.picked && error === undefined && <Description>{props.picked.area}</Description>}
             <ComboBox.Popover>
-                <ListBox>
+                <ListBox renderEmptyState={() => <p className="px-3 py-2 text-[13px] text-muted">Searching…</p>}>
                     {(course: CourseData) => (
                         <ListBox.Item id={course.id} textValue={course.name}>
                             <div className="flex flex-col">

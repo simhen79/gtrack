@@ -30,7 +30,7 @@ class CourseRequest extends FormRequest
             'tees.*.holes' => ['required', 'integer', Rule::in([9, 18])],
             'tees.*.par' => ['nullable', 'integer', 'between:27,80'],
             // Adding a Course from Old spellings maps that spelling onto it too.
-            'spelling' => [$course ? 'prohibited' : 'nullable', 'string'],
+            'spelling' => ['nullable', $course ? 'prohibited' : 'string'],
         ];
     }
 

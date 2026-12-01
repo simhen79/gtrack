@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Auth\CurrentGolfer;
+use App\Models\Course;
 use App\Models\Round;
 use App\Models\RoundStats;
 use App\Models\SgBand;
@@ -86,7 +87,12 @@ class RoundRequest extends FormRequest
     {
         // The Course field posts what was typed in it as course_name, so a refusal can say what matched nothing.
         $typed = trim((string) $this->input('course_name'));
-        $noCourse = $typed === '' ? 'Pick a Course.' : "No Course matches “{$typed}”. Only an admin adds Courses.";
+        $noCourse = match (true) {
+            $typed === '' => 'Pick a Course.',
+            // Such as an old Round's course name that is a Course's name too.
+            Course::where('name', $typed)->exists() => "Pick “{$typed}” from the list.",
+            default => "No Course matches “{$typed}”. Only an admin adds Courses.",
+        };
 
         return [
             'course_id.required' => $noCourse,

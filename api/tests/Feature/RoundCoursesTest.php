@@ -115,3 +115,12 @@ it('makes the golfer pick a Course to save an old Round that has none', function
         ->where('rounds.0.course_name', 'Royal Johannesburg East')
         ->where('rounds.0.tee.name', 'White'));
 });
+
+it('asks the golfer to pick a Course from the list when they typed its name without picking it', function () {
+    course('Glendower', 'Gauteng');
+    $this->actingAs($golfer = golfer());
+    $round = oldRound($golfer, ['course_name' => 'Glendower']);
+
+    $this->put("/rounds/{$round->id}", roundFields(['baseline_id' => $round->baseline_id, 'course_id' => null, 'course_tee_id' => null, 'course_name' => 'glendower ']))
+        ->assertSessionHasErrors(['course_id' => 'Pick “glendower” from the list.']);
+});
