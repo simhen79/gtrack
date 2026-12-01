@@ -15,6 +15,7 @@ class RoundStatsData extends Data
         public ?int $fairways_missed_left_percent = null,
         public ?int $fairways_missed_right_percent = null,
         public ?int $penalties = null,
+        public ?int $greens_in_regulation_percent = null,
         public ?int $approach_miss_long_percent = null,
         public ?int $approach_miss_short_percent = null,
         public ?int $approach_miss_left_percent = null,

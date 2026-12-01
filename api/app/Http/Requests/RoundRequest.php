@@ -115,6 +115,7 @@ class RoundRequest extends FormRequest
             'stats.fairways_missed_left_percent' => 'fairways missed left',
             'stats.fairways_missed_right_percent' => 'fairways missed right',
             'stats.penalties' => 'penalties',
+            'stats.greens_in_regulation_percent' => 'Greens in Regulation',
             'stats.approach_miss_long_percent' => 'Approach misses long',
             'stats.approach_miss_short_percent' => 'Approach misses short',
             'stats.approach_miss_left_percent' => 'Approach misses left',
