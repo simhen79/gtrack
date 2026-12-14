@@ -5,7 +5,6 @@ namespace App\Practice;
 use App\Enums\PracticeSessionStatus;
 use App\Enums\SessionItemKind;
 use App\Models\PracticeSession;
-use App\Models\SessionItem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
