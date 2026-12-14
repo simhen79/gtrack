@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\PracticeGround;
 use App\Practice\Setup;
+use App\Practice\Split;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -19,7 +20,7 @@ class UnplannedSetupRequest extends FormRequest
     {
         return [
             'practice_ground_id' => ['required', 'uuid'],
-            'minutes' => ['required', 'integer', 'between:20,120'],
+            'minutes' => ['required', 'integer', 'between:20,120', 'multiple_of:'.Split::STEP_MINUTES],
             'facility_ids' => ['required', 'array', 'min:1'],
             'facility_ids.*' => ['distinct', 'uuid'],
             'ball_cap' => ['nullable', 'integer', 'between:1,500'],

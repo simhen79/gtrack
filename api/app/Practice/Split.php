@@ -8,13 +8,17 @@ use Illuminate\Support\Collection;
 
 /**
  * How an Unplanned Session shares its time: the two weakest SG Categories that today's
- * Facilities allow, 2:1 towards the weakest (1:1 with no Rounds), after the warm-up. A
+ * Facilities allow, 2:1 towards the weakest (1:1 with no Rounds), after the warm-up, in
+ * 5-minute steps. A
  * category that can't be practised is skipped with its reason, and its share moves on.
  * A range ball cap limits only the range bay's time.
  */
 final readonly class Split
 {
     public const WARM_UP_MINUTES = 5;
+
+    /** The SG Categories' times are whole steps of this, as the session's minutes are. */
+    public const STEP_MINUTES = 5;
 
     /**
      * @param  list<array{category: SgCategory, minutes: int}>  $categories  weakest first
@@ -50,8 +54,8 @@ final readonly class Split
         $budget = max(0, $setup->minutes - self::WARM_UP_MINUTES);
         $first = match (true) {
             count($picked) < 2 => $budget,
-            $ranking === null => (int) ceil($budget / 2),
-            default => (int) round($budget * 2 / 3),
+            $ranking === null => (int) ceil($budget / 2 / self::STEP_MINUTES) * self::STEP_MINUTES,
+            default => (int) round($budget * 2 / 3 / self::STEP_MINUTES) * self::STEP_MINUTES,
         };
         $minutes = array_slice([$first, $budget - $first], 0, count($picked));
 

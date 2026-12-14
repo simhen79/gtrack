@@ -105,7 +105,7 @@ function smallCatalogue(): void
     }
 }
 
-it('gives the weakest SG Category two-thirds of the time after the warm-up and the next-weakest one-third', function () {
+it('gives the weakest SG Category two-thirds of the time after the warm-up and the next-weakest one-third, in 5-minute steps', function () {
     $golfer = golfer();
     smallCatalogue();
     roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
@@ -116,10 +116,10 @@ it('gives the weakest SG Category two-thirds of the time after the warm-up and t
         ->assertCreated()
         ->assertJsonPath('status', 'planned')
         ->assertJsonPath('minutes', 60)
-        // 60 minutes less the 5-minute warm-up leaves 55: 37 for Putting, 18 for Approach.
+        // 60 minutes less the 5-minute warm-up leaves 55: two-thirds is 36.7, so 35 for Putting, 20 for Approach.
         ->assertJsonPath('categories', [
-            ['sg_category' => 'putting', 'minutes' => 37],
-            ['sg_category' => 'approach', 'minutes' => 18],
+            ['sg_category' => 'putting', 'minutes' => 35],
+            ['sg_category' => 'approach', 'minutes' => 20],
         ])
         ->assertJsonPath('skips', []);
 });
@@ -138,6 +138,32 @@ it('treats the SG Categories equally with no Rounds, sharing the time evenly', f
         ]);
 });
 
+it('shares an uneven time in 5-minute steps with no Rounds, the first SG Category taking the extra 5', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    $ground = groundWith($golfer);
+
+    // 55 minutes after the warm-up don't halve into 5-minute steps.
+    $this->actingAs($golfer)
+        ->postJson('/api/unplanned-sessions', setupFor($ground))
+        ->assertCreated()
+        ->assertJsonPath('categories', [
+            ['sg_category' => 'off_the_tee', 'minutes' => 30],
+            ['sg_category' => 'approach', 'minutes' => 25],
+        ]);
+});
+
+it('refuses minutes that aren\'t a multiple of 5', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    $ground = groundWith($golfer);
+
+    $this->actingAs($golfer)
+        ->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 62]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('minutes');
+});
+
 it('moves the share of an SG Category with no Facility today to the next-weakest that can be practised, and records the skip', function () {
     $golfer = golfer();
     smallCatalogue();
@@ -148,8 +174,8 @@ it('moves the share of an SG Category with no Facility today to the next-weakest
         ->postJson('/api/unplanned-sessions', setupFor($ground, ['facility_ids' => [facilityId('range_bay')]]))
         ->assertCreated()
         ->assertJsonPath('categories', [
-            ['sg_category' => 'approach', 'minutes' => 37],
-            ['sg_category' => 'off_the_tee', 'minutes' => 18],
+            ['sg_category' => 'approach', 'minutes' => 35],
+            ['sg_category' => 'off_the_tee', 'minutes' => 20],
         ])
         // Short Game can be played at a range bay, but none of its Games are.
         ->assertJsonPath('skips', [
@@ -225,12 +251,12 @@ it('limits only the range bay\'s time by a range ball cap', function () {
     $ground = groundWith($golfer);
     $this->actingAs($golfer);
 
-    // 30 balls at 40 seconds each are 20 minutes of range bay; Putting keeps its 18.
+    // 30 balls at 40 seconds each are 20 minutes of range bay; Putting keeps its 20.
     $this->getJson('/api/unplanned-sessions/split?'.http_build_query(setupFor($ground, ['ball_cap' => 30])))
         ->assertOk()
         ->assertJsonPath('categories', [
             ['sg_category' => 'approach', 'minutes' => 20],
-            ['sg_category' => 'putting', 'minutes' => 18],
+            ['sg_category' => 'putting', 'minutes' => 20],
         ])
         ->assertJsonPath('range_bay_minutes', 20);
 
@@ -239,7 +265,7 @@ it('limits only the range bay\'s time by a range ball cap', function () {
         ->assertJsonPath('ball_cap', 30)
         ->assertJsonPath('categories', [
             ['sg_category' => 'approach', 'minutes' => 20],
-            ['sg_category' => 'putting', 'minutes' => 18],
+            ['sg_category' => 'putting', 'minutes' => 20],
         ]);
     $range = collect($response->json('items'))->where('facility_id', facilityId('range_bay'))->where('kind', '!=', 'warm_up');
     expect($range->pluck('name')->all())->toBe(['Flag Game One', 'Flag Game Three', 'Flag Game Two'])
@@ -255,7 +281,7 @@ it('previews the split without a ball cap\'s note when the cap leaves the range 
     $this->actingAs($golfer)
         ->getJson('/api/unplanned-sessions/split?'.http_build_query(setupFor($ground, ['ball_cap' => 100])))
         ->assertOk()
-        ->assertJsonPath('categories.0', ['sg_category' => 'approach', 'minutes' => 37])
+        ->assertJsonPath('categories.0', ['sg_category' => 'approach', 'minutes' => 35])
         ->assertJsonPath('range_bay_minutes', null);
 });
 
@@ -343,8 +369,8 @@ it('swaps a Session Item for another in the same SG Category, least recently pla
     $ground = groundWith($golfer);
     $this->actingAs($golfer);
 
-    // Approach's 18 minutes: two 7-minute Games, the 10-minute Drill being more than a third.
-    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated()->json();
+    // 55 minutes leave Approach 15: two 7-minute Games, the 10-minute Drill being more than a third.
+    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 55]))->assertCreated()->json();
     $item = collect($session['items'])->firstWhere('name', 'Flag Game Four');
 
     $alternatives = $this->getJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}/alternatives")->assertOk();
@@ -364,7 +390,7 @@ it('swaps a Session Item for another in the same SG Category, least recently pla
 
     // New Session Items, avoiding the Games they replace where others fit. Practice Sessions
     // aren't deletable, so it's the same Unplanned Session.
-    $regenerated = $this->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated();
+    $regenerated = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 55]))->assertCreated();
     expect($regenerated->json('id'))->toBe($session['id'])
         ->and(collect($regenerated->json('items'))->where('kind', 'game')->where('sg_category', 'approach')->pluck('name')->all())
         ->toBe(['Flag Game Four', 'Flag Game Two'])
