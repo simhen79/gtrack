@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Auth\CurrentGolfer;
+use App\Models\Course;
 use App\Models\Round;
 use App\Models\RoundStats;
 use App\Models\SgBand;
@@ -22,8 +23,8 @@ class RoundRequest extends FormRequest
 
         return [
             'played_on' => ['required', 'date'],
-            'course_name' => ['required', 'string', 'max:255'],
-            'tees' => ['nullable', 'string', 'max:50'],
+            'course_id' => ['required', Rule::exists('courses', 'id')],
+            'course_tee_id' => ['nullable', Rule::exists('course_tees', 'id')->where('course_id', $this->input('course_id'))],
             'holes' => ['required', 'integer', Rule::in([9, 18])],
             'par' => ['nullable', 'integer', 'between:27,80'],
             'score' => ['required', 'integer', 'between:18,250'],
@@ -84,7 +85,19 @@ class RoundRequest extends FormRequest
      */
     public function messages(): array
     {
+        // The Course field posts what was typed in it as course_name, so a refusal can say what matched nothing.
+        $typed = trim((string) $this->input('course_name'));
+        $noCourse = match (true) {
+            $typed === '' => 'Pick a Course.',
+            // Such as an old Round's course name that is a Course's name too.
+            Course::where('name', $typed)->exists() => "Pick “{$typed}” from the list.",
+            default => "No Course matches “{$typed}”. Only an admin adds Courses.",
+        };
+
         return [
+            'course_id.required' => $noCourse,
+            'course_id.exists' => $noCourse,
+            'course_tee_id.exists' => 'Pick one of this Course’s Tees.',
             'baseline_id.required_without' => 'Pick a Baseline or add a new one.',
             'stats.*.min' => ':Attribute can’t be negative.',
             'stats.*_percent.max' => ':Attribute can’t be more than 100%.',
@@ -101,7 +114,8 @@ class RoundRequest extends FormRequest
     {
         return [
             'played_on' => 'date',
-            'course_name' => 'course',
+            'course_id' => 'Course',
+            'course_tee_id' => 'Tee',
             'score' => 'Score',
             'handicap_index' => 'Handicap Index',
             'course_handicap' => 'Course Handicap',

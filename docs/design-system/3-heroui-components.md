@@ -45,7 +45,7 @@ Platform: **W** = `@heroui/react` (web), **P** = `heroui-native` (phone). A dash
 | TextArea | ✓ | ✓ | Game rules, Practice Ground note | `body`, min 5 rows |
 | SearchField | ✓ | ✓ | Header search, Catalogue search, course lookup | 44px, leading search icon |
 | Select | ✓ | ✓ | Baseline, Holes, SG Category, Facility, Practice Ground | Trigger like a field; popover `overlay` |
-| ComboBox | ✓ | – (Select) | Course (type to filter recent courses) | As Select |
+| ComboBox | ✓ | – (Select) | Course (searches the list of Courses on the server once two letters are typed; a name that matches none is refused in its FieldError), Tees of the picked Course | As Select |
 | Autocomplete | ✓ | – | Admin: invite a golfer by email from past invites | As Select |
 | ListBox | ✓ | – | Inside Select/ComboBox; Catalogue list in the Drafts side panel | Items 40px, selected = `highlight` dot |
 | Checkbox / CheckboxGroup | ✓ | ✓ (Checkbox) | Facilities and their features (grass or mats, distance signs) | Checked fill `highlight`, mark `highlight-foreground` |

@@ -20,6 +20,6 @@ class TrendRoundData extends Data
 
     public static function fromRound(Round $round): self
     {
-        return new self($round->id, $round->played_on->toDateString(), $round->course_name, $round->holes, $round->score);
+        return new self($round->id, $round->played_on->toDateString(), $round->courseName(), $round->holes, $round->score);
     }
 }
