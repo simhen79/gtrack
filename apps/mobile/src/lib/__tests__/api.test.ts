@@ -1,4 +1,4 @@
-import { api, getToken, setToken, SignedOut } from '../api';
+import { api, getToken, Offline, setToken, SignedOut } from '../api';
 
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
@@ -30,4 +30,12 @@ it('forgets the token when the server answers 401', async () => {
 
   await expect(api('/me')).rejects.toBeInstanceOf(SignedOut);
   expect(await getToken()).toBeNull();
+});
+
+it('throws Offline, keeping the token, when the request never reaches the server', async () => {
+  await setToken('abc');
+  jest.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Network request failed'));
+
+  await expect(api('/unplanned-sessions/setup')).rejects.toBeInstanceOf(Offline);
+  expect(await getToken()).toBe('abc');
 });

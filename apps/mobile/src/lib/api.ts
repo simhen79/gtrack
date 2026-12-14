@@ -6,6 +6,9 @@ const baseUrl = process.env.EXPO_PUBLIC_API_URL;
 /** The server refused the token: it's idle, revoked or the login is disabled. */
 export class SignedOut extends Error {}
 
+/** The request never reached the server: the phone has no connection. */
+export class Offline extends Error {}
+
 /** The server rejected the input, with messages keyed by field. */
 export class Invalid extends Error {
   constructor(public errors: Record<string, string[]>) {
@@ -19,7 +22,7 @@ export const clearToken = () => SecureStore.deleteItemAsync(TOKEN_KEY);
 
 /**
  * Calls the Laravel JSON API with the stored token. A 401 forgets the token and
- * throws SignedOut, so the caller can return to sign-in.
+ * throws SignedOut, so the caller can return to sign-in; no connection throws Offline.
  */
 export async function api<T>(
   path: string,
@@ -31,15 +34,21 @@ export async function api<T>(
     );
   }
   const token = await getToken();
-  const response = await fetch(`${baseUrl}/api${path}`, {
-    method: init.method ?? 'GET',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${baseUrl}/api${path}`, {
+      method: init.method ?? 'GET',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    });
+  } catch {
+    // fetch rejects only when there's no response at all.
+    throw new Offline();
+  }
 
   if (response.status === 401) {
     await clearToken();
