@@ -24,13 +24,22 @@ it('signs an invited user in with a Google account of the same verified email, a
     $this->get('/settings')->assertInertia(fn ($page) => $page->where('googleLinked', true));
 });
 
+it('takes an invited user\'s first Google sign-in on to their fallback Handicap Index', function () {
+    $invited = newGolfer();
+    googleAccount($invited->email);
+
+    $this->get('/auth/google/callback')->assertRedirect('/');
+    $this->get('/')->assertRedirect('/settings/handicap');
+    $this->assertAuthenticatedAs($invited);
+});
+
 it('refuses a Google account whose email matches no user or isn\'t verified, and creates no user', function (bool $invited, bool $verified) {
     $golfer = golfer();
     googleAccount($invited ? $golfer->email : 'stranger@example.com', $verified);
 
     $this->get('/auth/google/callback')
         ->assertRedirect('/login')
-        ->assertSessionHasErrors(['google' => 'No invite matches that Google account. Sign in with your email code, then link it in Settings.']);
+        ->assertSessionHasErrors(['google' => 'That Google account can\'t sign you in yet. Sign in with your email code, then link it in Settings.']);
 
     $this->assertGuest();
     expect(User::count())->toBe(1);
@@ -100,10 +109,14 @@ it('tells a golfer who cancels linking at Google to try again, without sending t
         ->assertSessionHasErrors(['google' => 'Linking Google didn\'t finish. Try again.']);
 });
 
+// RFC 7636's worked example: the phone keeps the verifier and sends Google sign-in its challenge.
+const PHONE_VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+const PHONE_CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
+
 /** Runs Google sign-in as the phone's sign-in browser does and returns where it hands back to the app. */
 function googleOnPhone(): string
 {
-    test()->get('/auth/google?return_to='.urlencode('gtrack://google-sign-in'))->assertRedirect();
+    test()->get('/auth/google?'.http_build_query(['return_to' => 'gtrack://google-sign-in', 'code_challenge' => PHONE_CHALLENGE]))->assertRedirect();
 
     return test()->get('/auth/google/callback')->assertRedirect()->headers->get('Location');
 }
@@ -118,7 +131,7 @@ it('gives the phone a Sanctum token through the same rules', function () {
     $this->assertGuest();
 
     forgetBrowserState();
-    $token = $this->postJson('/api/login/google', ['code' => $query['code'], 'device_name' => 'iPhone'])->assertOk()->json('token');
+    $token = $this->postJson('/api/login/google', ['code' => $query['code'], 'code_verifier' => PHONE_VERIFIER, 'device_name' => 'iPhone'])->assertOk()->json('token');
 
     fromPhone($token)->getJson('/api/me')->assertOk()->assertJsonPath('email', $golfer->email);
     expect($golfer->fresh()->google_id)->toBe('1093847561029384756');
@@ -130,10 +143,10 @@ it('accepts the phone\'s code once, for a minute', function (int $seconds, int $
     parse_str(parse_url(googleOnPhone(), PHP_URL_QUERY), $query);
 
     for ($used = 1; $used < $uses; $used++) {
-        $this->postJson('/api/login/google', ['code' => $query['code'], 'device_name' => 'iPhone']);
+        $this->postJson('/api/login/google', ['code' => $query['code'], 'code_verifier' => PHONE_VERIFIER, 'device_name' => 'iPhone']);
     }
     $this->travel($seconds)->seconds();
-    $response = $this->postJson('/api/login/google', ['code' => $query['code'], 'device_name' => 'iPhone']);
+    $response = $this->postJson('/api/login/google', ['code' => $query['code'], 'code_verifier' => PHONE_VERIFIER, 'device_name' => 'iPhone']);
 
     $works ? $response->assertOk() : $response->assertJsonValidationErrors(['code' => 'That Google sign-in has expired. Try Continue with Google again.']);
 })->with([
@@ -147,10 +160,26 @@ it('hands the phone the refusal for a mismatched or disabled user, and creates n
     $golfer->forceFill(['disabled_at' => $disabled ? now() : null])->save();
     googleAccount($disabled ? $golfer->email : 'stranger@example.com');
 
-    $message = $disabled ? 'This login is disabled. Ask an admin to enable it.' : 'No invite matches that Google account. Sign in with your email code, then link it in Settings.';
+    $message = $disabled ? 'This login is disabled. Ask an admin to enable it.' : 'That Google account can\'t sign you in yet. Sign in with your email code, then link it in Settings.';
     expect(googleOnPhone())->toBe('gtrack://google-sign-in?error='.rawurlencode($message));
     expect(User::count())->toBe(1)->and($golfer->tokens()->count())->toBe(0);
 })->with(['no user has the email' => false, 'a disabled user' => true]);
+
+it('swaps the phone\'s code only for the app that started the sign-in', function () {
+    $golfer = golfer();
+    googleAccount($golfer->email);
+    parse_str(parse_url(googleOnPhone(), PHP_URL_QUERY), $query);
+
+    // Another app that caught the code has no verifier, or the wrong one.
+    $this->postJson('/api/login/google', ['code' => $query['code'], 'device_name' => 'Pixel'])->assertJsonValidationErrors('code_verifier');
+    $this->postJson('/api/login/google', ['code' => $query['code'], 'code_verifier' => str_repeat('x', 43), 'device_name' => 'Pixel'])
+        ->assertJsonValidationErrors(['code' => 'That Google sign-in has expired. Try Continue with Google again.']);
+    expect($golfer->tokens()->count())->toBe(0);
+});
+
+it('won\'t start the phone\'s sign-in without a challenge', function () {
+    $this->get('/auth/google?return_to='.urlencode('gtrack://google-sign-in'))->assertSessionHasErrors('code_challenge');
+});
 
 it('hands back only to the app', function () {
     $this->get('/auth/google?return_to='.urlencode('https://evil.example/steal'))->assertSessionHasErrors('return_to');

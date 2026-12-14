@@ -23,6 +23,7 @@ Setting it up is done by a person, once per environment. Nothing here is checked
 - A Google account signs in the user it's linked to. Failing that, it signs in the user whose email is the Google account's **verified** email, and links itself to them.
 - Anything else is refused. Google sign-in never creates a user.
 - A disabled login is refused.
+- The phone's one-time code lasts a minute, works once, and swaps for a token only with the verifier whose challenge the phone sent when it started (PKCE, RFC 7636), so another app that catches the code can't use it.
 - Settings › Google links whichever Google account the signed-in golfer picks, whatever its email, unless another login has already linked it.
 
 ## Out of scope

@@ -1,5 +1,6 @@
 import type { MeData } from '@gtrack/types';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
@@ -64,10 +65,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   // The web's Google sign-in runs in the phone's sign-in browser and hands back a
   // one-time code, which is swapped for a token: the token never appears in a URL.
+  // The code is bound to a verifier only this app holds (RFC 7636), so another app
+  // that catches it on its way back can't swap it.
   const signInWithGoogle = useCallback(async () => {
     const returnTo = Linking.createURL('google-sign-in');
+    const verifier = `${Crypto.randomUUID()}-${Crypto.randomUUID()}`;
+    const challenge = (
+      await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
+        encoding: Crypto.CryptoEncoding.BASE64,
+      })
+    )
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
     const result = await WebBrowser.openAuthSessionAsync(
-      webUrl(`/auth/google?return_to=${encodeURIComponent(returnTo)}`),
+      webUrl(`/auth/google?return_to=${encodeURIComponent(returnTo)}&code_challenge=${challenge}`),
       returnTo,
     );
     if (result.type !== 'success') return;
@@ -77,7 +89,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     const { token } = await api<{ token: string }>('/login/google', {
       method: 'POST',
-      body: { code: queryParams?.code, device_name: `${Platform.OS} phone` },
+      body: {
+        code: queryParams?.code,
+        code_verifier: verifier,
+        device_name: `${Platform.OS} phone`,
+      },
     });
     await setToken(token);
     await loadMe();

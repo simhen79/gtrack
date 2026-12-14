@@ -13,7 +13,7 @@ use Laravel\Socialite\Contracts\User as GoogleAccount;
  */
 class GoogleSignIn
 {
-    public const NO_MATCH = 'No invite matches that Google account. Sign in with your email code, then link it in Settings.';
+    public const NO_MATCH = 'That Google account can\'t sign you in yet. Sign in with your email code, then link it in Settings.';
 
     public const DISABLED = 'This login is disabled. Ask an admin to enable it.';
 

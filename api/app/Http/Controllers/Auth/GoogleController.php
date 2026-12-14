@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Auth\GooglePhoneCode;
 use App\Auth\GoogleSignIn;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Socialite\Contracts\User as GoogleAccount;
@@ -28,7 +28,8 @@ class GoogleController extends Controller
 
     /**
      * The phone sends `return_to`, its own URL: the callback then hands the result back
-     * there instead of signing the browser in.
+     * there instead of signing the browser in. It sends `code_challenge` with it, which
+     * the code it gets back is bound to.
      */
     public function redirect(Request $request): SymfonyRedirectResponse
     {
@@ -36,12 +37,13 @@ class GoogleController extends Controller
             if (! Str::startsWith($value, config('services.google.phone_return_urls'))) {
                 $fail('Google sign-in can only hand back to the gtrack app.');
             }
-        }]]);
+        }], 'code_challenge' => ['required_with:return_to', 'string', 'size:43']]);
 
         if (isset($input['return_to'])) {
             $request->session()->put('google.return_to', $input['return_to']);
+            $request->session()->put('google.code_challenge', $input['code_challenge']);
         } else {
-            $request->session()->forget('google.return_to');
+            $request->session()->forget(['google.return_to', 'google.code_challenge']);
         }
 
         return Socialite::driver('google')->redirect();
@@ -50,6 +52,7 @@ class GoogleController extends Controller
     public function callback(Request $request, GoogleSignIn $googleSignIn): RedirectResponse
     {
         $returnTo = $request->session()->pull('google.return_to');
+        $challenge = $request->session()->pull('google.code_challenge');
 
         try {
             $user = $googleSignIn($this->googleAccount(self::NOT_FINISHED));
@@ -61,10 +64,7 @@ class GoogleController extends Controller
 
         if ($returnTo) {
             // A one-time code, not the token: the token never appears in a URL.
-            $code = Str::random(40);
-            Cache::put("google-sign-in:{$code}", $user->id, now()->addMinute());
-
-            return redirect()->away($returnTo.'?'.http_build_query(['code' => $code]));
+            return redirect()->away($returnTo.'?'.http_build_query(['code' => GooglePhoneCode::issue($user, $challenge)]));
         }
 
         Auth::login($user);

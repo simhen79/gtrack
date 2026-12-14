@@ -2,11 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Auth\GooglePhoneCode;
 use App\Http\Controllers\Controller;
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -20,12 +19,10 @@ class GoogleController extends Controller
     {
         $input = $request->validate([
             'code' => ['required', 'string'],
+            'code_verifier' => ['required', 'string'],
             'device_name' => ['required', 'string', 'max:255'],
         ]);
-        $userId = Cache::pull("google-sign-in:{$input['code']}");
-
-        // Disabled in the minute since the callback counts too.
-        $user = $userId ? User::whereKey($userId)->whereNull('disabled_at')->first() : null;
+        $user = GooglePhoneCode::redeem($input['code'], $input['code_verifier']);
         if (! $user) {
             throw ValidationException::withMessages(['code' => 'That Google sign-in has expired. Try Continue with Google again.']);
         }
