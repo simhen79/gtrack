@@ -92,6 +92,14 @@ it('sends the golfer back to sign in when they cancel at Google', function () {
     $this->assertGuest();
 });
 
+it('tells a golfer who cancels linking at Google to try again, without sending them to their email code', function () {
+    Socialite::fake('google', fn () => throw new InvalidStateException);
+
+    $this->actingAs(golfer())->get('/settings/google/callback?error=access_denied')
+        ->assertRedirect('/settings')
+        ->assertSessionHasErrors(['google' => 'Linking Google didn\'t finish. Try again.']);
+});
+
 /** Runs Google sign-in as the phone's sign-in browser does and returns where it hands back to the app. */
 function googleOnPhone(): string
 {

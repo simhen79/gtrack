@@ -24,6 +24,8 @@ class GoogleController extends Controller
 {
     public const NOT_FINISHED = 'Google sign-in didn\'t finish. Try again, or use your email code.';
 
+    public const LINK_NOT_FINISHED = 'Linking Google didn\'t finish. Try again.';
+
     /**
      * The phone sends `return_to`, its own URL: the callback then hands the result back
      * there instead of signing the browser in.
@@ -50,7 +52,7 @@ class GoogleController extends Controller
         $returnTo = $request->session()->pull('google.return_to');
 
         try {
-            $user = $googleSignIn($this->googleAccount());
+            $user = $googleSignIn($this->googleAccount(self::NOT_FINISHED));
         } catch (ValidationException $e) {
             return $returnTo
                 ? redirect()->away($returnTo.'?'.http_build_query(['error' => $e->getMessage()], encoding_type: PHP_QUERY_RFC3986))
@@ -80,7 +82,7 @@ class GoogleController extends Controller
     public function linkCallback(Request $request): RedirectResponse
     {
         try {
-            $google = $this->googleAccount(url('/settings/google/callback'));
+            $google = $this->googleAccount(self::LINK_NOT_FINISHED, url('/settings/google/callback'));
         } catch (ValidationException $e) {
             return to_route('settings')->withErrors($e->errors());
         }
@@ -96,14 +98,14 @@ class GoogleController extends Controller
     }
 
     /** The account Google sends back, or a message when the golfer cancelled or the state didn't match. */
-    private function googleAccount(?string $redirectUrl = null): GoogleAccount
+    private function googleAccount(string $notFinished, ?string $redirectUrl = null): GoogleAccount
     {
         $driver = Socialite::driver('google');
 
         try {
             return ($redirectUrl ? $driver->redirectUrl($redirectUrl) : $driver)->user();
         } catch (Throwable) {
-            throw ValidationException::withMessages(['google' => self::NOT_FINISHED]);
+            throw ValidationException::withMessages(['google' => $notFinished]);
         }
     }
 }
