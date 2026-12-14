@@ -54,11 +54,12 @@ function Screens() {
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <HeroUINativeProvider>
-        <SessionProvider>
+      {/* Outside HeroUI's provider, so sheets and dialogs it portals to its PortalHost still see the session. */}
+      <SessionProvider>
+        <HeroUINativeProvider>
           <Screens />
-        </SessionProvider>
-      </HeroUINativeProvider>
+        </HeroUINativeProvider>
+      </SessionProvider>
     </GestureHandlerRootView>
   );
 }
