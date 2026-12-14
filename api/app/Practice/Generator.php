@@ -20,17 +20,18 @@ class Generator
     public const DRILL_MINUTES = 15;
 
     /** How far a pick may run past what's left of its block. */
-    private const OVERRUN_MINUTES = 2;
+    public const OVERRUN_MINUTES = 2;
 
     /**
-     * Generating again replaces the golfer's Unplanned Session that hasn't started, avoiding its Games where others fit.
+     * Generating again rebuilds the golfer's Unplanned Session that hasn't started, avoiding its Games where others fit.
+     * Practice Sessions aren't deletable, so it keeps the row and replaces what it holds.
      *
      * @throws ValidationException when no Game fits the day
      */
     public function generate(Setup $setup): PracticeSession
     {
-        $replaced = PracticeSession::where('status', PracticeSessionStatus::Planned)->get();
-        $rotation = Rotation::current(SessionItem::whereIn('practice_session_id', $replaced->pluck('id'))->whereNotNull('game_id')->pluck('game_id')->all());
+        $replaced = PracticeSession::where('status', PracticeSessionStatus::Planned)->first();
+        $rotation = Rotation::current($replaced?->items()->whereNotNull('game_id')->pluck('game_id')->all() ?? []);
         $eligible = Eligible::for($setup);
         $split = Split::for($setup, Ranking::current(), $eligible);
         if ($split->categories === []) {
@@ -82,15 +83,17 @@ class Generator
         $items = $picks->groupBy(fn (Candidate $candidate) => $candidate->facility->id)->flatten(1);
 
         return DB::transaction(function () use ($setup, $split, $items, $replaced) {
-            $replaced->each->delete();
-
-            $session = PracticeSession::create([
+            $replaced?->items()->delete();
+            $replaced?->categories()->delete();
+            $replaced?->skips()->delete();
+            $session = $replaced ?? new PracticeSession;
+            $session->fill([
                 'practice_ground_id' => $setup->ground->id,
                 'date' => now()->toDateString(),
                 'minutes' => $setup->minutes,
                 'ball_cap' => $setup->ballCap,
                 'status' => PracticeSessionStatus::Planned,
-            ]);
+            ])->save();
             $session->facilities()->sync($setup->facilities->pluck('id'));
             foreach ($split->categories as $position => $category) {
                 $session->categories()->create(['position' => $position, 'sg_category' => $category['category'], 'minutes' => $category['minutes']]);

@@ -5,7 +5,7 @@ namespace App\Practice;
 use App\Models\SessionItem;
 use Illuminate\Support\Collection;
 
-/** What a Session Item can be swapped for: another Drill or Game in its SG Category that fits the day and isn't in the session yet. */
+/** What a Session Item can be swapped for: another Drill or Game in its SG Category that fits the day and the item's time, and isn't in the session yet. */
 class Swap
 {
     /**
@@ -25,6 +25,7 @@ class Swap
         return Rotation::current()->order(Eligible::for($setup)->filter(fn (Candidate $candidate) => $candidate->category === $item->sg_category
             && $candidate->kind === $item->kind
             && ! $inSession->contains($candidate->id())
+            && $candidate->minutes <= $item->minutes + Generator::OVERRUN_MINUTES
             && ! ($rangeBalls !== null && $candidate->usesRangeBalls() && $candidate->balls > $rangeBalls)));
     }
 }

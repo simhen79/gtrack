@@ -1,5 +1,5 @@
 import type { SessionItemChoiceData, SessionItemData } from '@gtrack/types';
-import { BottomSheet, Button, Spinner } from 'heroui-native';
+import { Alert, BottomSheet, Button, Spinner } from 'heroui-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
@@ -11,6 +11,7 @@ import {
   Section,
   targetsText,
 } from '@/components/practice/parts';
+import { Invalid, Offline } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
@@ -67,29 +68,38 @@ function ItemBody({
   const [foreground] = useCSSVariable(['--color-foreground']) as string[];
   const [choices, setChoices] = useState<SessionItemChoiceData[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const noun = item.kind === 'drill' ? 'Drill' : 'Game';
 
-  const openChoices = async () => {
+  // Swapping needs the server, so a failure says why rather than leaving the sheet as it was.
+  const attempt = async (run: () => Promise<void>) => {
     setBusy(true);
+    setProblem(null);
     try {
-      setChoices(
-        await call<SessionItemChoiceData[]>(
-          `/practice-sessions/${sessionId}/items/${item.id}/alternatives`,
-        ),
+      await run();
+    } catch (error) {
+      setProblem(
+        error instanceof Offline
+          ? `Swapping this ${noun} needs a connection. Try again when you’re online.`
+          : error instanceof Invalid
+            ? error.message
+            : 'Something went wrong. Try again.',
       );
     } finally {
       setBusy(false);
     }
   };
 
-  const pick = async (choice: SessionItemChoiceData) => {
-    setBusy(true);
-    try {
-      await onSwapped(choice.id);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const openChoices = () =>
+    attempt(async () =>
+      setChoices(
+        await call<SessionItemChoiceData[]>(
+          `/practice-sessions/${sessionId}/items/${item.id}/alternatives`,
+        ),
+      ),
+    );
+
+  const pick = (choice: SessionItemChoiceData) => attempt(() => onSwapped(choice.id));
 
   return (
     <ScrollView contentContainerClassName="gap-4 p-5 pb-10">
@@ -114,6 +124,15 @@ function ItemBody({
           </Text>
         )}
       </View>
+
+      {problem && (
+        <Alert status="warning">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>{problem}</Alert.Title>
+          </Alert.Content>
+        </Alert>
+      )}
 
       {choices ? (
         <View className="gap-3">

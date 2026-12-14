@@ -303,7 +303,7 @@ function playedSession(User $golfer, PracticeGround $ground, int $daysAgo, array
     }
 }
 
-it('picks the least recently played eligible Game, avoiding the previous session\'s Games where another fits', function () {
+it('picks the least recently played eligible Game, avoiding the previous Practice Session\'s Games where another fits', function () {
     $golfer = golfer();
     [$a, $b, $c, $d] = array_map(fn (string $name) => catalogueGame($name, 'approach'), ['Flag A', 'Flag B', 'Flag C', 'Flag D']);
     catalogueGame('Fairway A', 'off_the_tee');
@@ -311,7 +311,7 @@ it('picks the least recently played eligible Game, avoiding the previous session
     $ground = groundWith($golfer, ['range_bay']);
     playedSession($golfer, $ground, 30, [$d]);
     playedSession($golfer, $ground, 10, [$c, $a]);
-    // Flag B was never reached, so it's never been played, but it was in the previous session.
+    // Flag B was never reached, so it's never been played, but it was in the previous Practice Session.
     playedSession($golfer, $ground, 1, [$a], notReached: [$b]);
 
     // 15 minutes after the warm-up: Approach's 10 fits one 7-minute Game.
@@ -320,7 +320,7 @@ it('picks the least recently played eligible Game, avoiding the previous session
     expect(collect($response->json('items'))->where('sg_category', 'approach')->pluck('name')->all())->toBe(['Flag D']);
 });
 
-it('picks from the previous session\'s Games when nothing else fits, but never the same Game twice', function () {
+it('picks from the previous Practice Session\'s Games when nothing else fits, but never the same Game twice', function () {
     $golfer = golfer();
     $flag = catalogueGame('Flag A', 'approach');
     catalogueGame('Fairway A', 'off_the_tee');
@@ -334,7 +334,7 @@ it('picks from the previous session\'s Games when nothing else fits, but never t
     expect(collect($response->json('items'))->where('sg_category', 'approach')->pluck('name')->all())->toBe(['Flag A']);
 });
 
-it('swaps a Session Item for another in the same SG Category, least recently played first, and regenerates a new session', function () {
+it('swaps a Session Item for another in the same SG Category, least recently played first, and regenerates the Unplanned Session', function () {
     $golfer = golfer();
     smallCatalogue();
     catalogueGame('Flag Game Three', 'approach');
@@ -362,13 +362,34 @@ it('swaps a Session Item for another in the same SG Category, least recently pla
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['id' => 'Pick another Game in the same SG Category that fits today.']);
 
-    // A new session, avoiding the Games of the one it replaces where others fit.
+    // New Session Items, avoiding the Games they replace where others fit. Practice Sessions
+    // aren't deletable, so it's the same Unplanned Session.
     $regenerated = $this->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated();
-    expect($regenerated->json('id'))->not->toBe($session['id'])
+    expect($regenerated->json('id'))->toBe($session['id'])
         ->and(collect($regenerated->json('items'))->where('kind', 'game')->where('sg_category', 'approach')->pluck('name')->all())
-        ->toBe(['Flag Game Four', 'Flag Game Two']);
-    $this->getJson("/api/practice-sessions/{$session['id']}")->assertNotFound();
-    $this->getJson("/api/practice-sessions/{$regenerated->json('id')}")->assertOk()->assertJsonPath('status', 'planned');
+        ->toBe(['Flag Game Four', 'Flag Game Two'])
+        ->and($regenerated->json('categories'))->toHaveCount(2);
+    $this->getJson("/api/practice-sessions/{$session['id']}")->assertOk()->assertJsonPath('status', 'planned');
+    expect(PracticeSession::withoutGlobalScopes()->count())->toBe(1);
+});
+
+it('swaps a Session Item only for one that fits its time', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    catalogueGame('Flag Game Three', 'approach');
+    catalogueGame('Flag Marathon', 'approach', ['balls' => null, 'estimated_minutes' => 30]);
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+
+    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated()->json();
+    $item = collect($session['items'])->where('sg_category', 'approach')->firstWhere('kind', 'game');
+
+    $alternatives = $this->getJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}/alternatives")->assertOk();
+    expect(collect($alternatives->json())->pluck('name')->all())->not->toContain('Flag Marathon');
+    $this->putJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}", ['id' => GameVersion::firstWhere('name', 'Flag Marathon')->game_id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['id' => 'Pick another Game in the same SG Category that fits today.']);
 });
 
 /** Publishes the next version of a Game, retiring the one it replaces, as the Game editor does. */
@@ -401,7 +422,7 @@ it('starts a never-played Game at the Level for the Handicap Index on the latest
     ]);
 });
 
-it('resolves every Session Item when the session starts: the latest version, and a replacement for a retired Game', function () {
+it('resolves every Session Item when the Practice Session starts: the latest version, and a replacement for a retired Game', function () {
     $golfer = golfer();
     $flag = catalogueGame('Flag A', 'approach');
     $fairway = catalogueGame('Fairway A', 'off_the_tee');
@@ -454,7 +475,7 @@ it('changes nothing when starting fails part-way', function () {
         ->and(collect($before['items'])->firstWhere('sg_category', 'approach')['game_version_id'])->toBe($flag->id);
 });
 
-it('refuses to start a session while another is in progress', function () {
+it('refuses to start a Practice Session while another is in progress', function () {
     $golfer = golfer();
     smallCatalogue();
     $ground = groundWith($golfer);
@@ -537,7 +558,7 @@ it('refuses a setup with no Facilities, or one the Practice Ground lacks', funct
         ->assertJsonValidationErrors(['facility_ids' => 'Pick only Facilities this Practice Ground has.']);
 });
 
-it('refuses to generate a session when no Game in the Catalogue fits today\'s Facilities', function () {
+it('refuses to generate an Unplanned Session when no Game in the Catalogue fits today\'s Facilities', function () {
     $golfer = golfer();
     catalogueGame('Putt A', 'putting');
     $ground = groundWith($golfer, ['range_bay', 'putting_green']);

@@ -7,6 +7,7 @@ import type {
 import { BottomSheet, Button, Slider } from 'heroui-native';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
 import { CATEGORIES, CategoryBadge, SplitBar, SplitNotes } from '@/components/practice/parts';
 import { useSession } from '@/lib/session';
@@ -84,6 +85,7 @@ function SetupBody({
 }) {
   const { call } = useSession();
   const [split, setSplit] = useState<SplitData | null>(null);
+  const [highlight] = useCSSVariable(['--color-highlight']) as string[];
   const ground = grounds.find((other) => other.id === draft.practice_ground_id);
   const query = setupQuery(draft);
 
@@ -229,8 +231,8 @@ function SetupBody({
                   {facility.name}
                 </Text>
                 {on ? (
-                  <View className="size-6 items-center justify-center rounded-full bg-black">
-                    <Icon name="Check" color="white" size={14} />
+                  <View className="size-6 items-center justify-center rounded-full bg-highlight-foreground">
+                    <Icon name="Check" color={highlight} size={14} />
                   </View>
                 ) : (
                   <View className="size-6 rounded-full border-2 border-separator" />
