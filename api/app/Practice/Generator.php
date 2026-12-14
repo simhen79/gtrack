@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
  * The rules-based pick for an Unplanned Session. Each SG Category's block is about one-third
  * Drill then two-thirds Games, filled least recently played first. The Session Items follow a
  * warm-up, grouped by Facility (the weakest category's first), weakest to strongest within each.
+ * The session records the Focus it was built with for each SG Category it covers.
  */
 class Generator
 {
@@ -30,7 +31,8 @@ class Generator
     public function generate(Setup $setup): PracticeSession
     {
         $replaced = PracticeSession::where('status', PracticeSessionStatus::Planned)->first();
-        $rotation = Rotation::current($replaced?->items()->whereNotNull('game_id')->pluck('game_id')->all() ?? []);
+        $focus = Focus::current();
+        $rotation = Rotation::current($replaced?->items()->whereNotNull('game_id')->pluck('game_id')->all() ?? [], $focus);
         $eligible = Eligible::for($setup);
         $split = Split::for($setup, Ranking::current(), $eligible);
         if ($split->categories === []) {
@@ -81,10 +83,11 @@ class Generator
         $picks = collect($blocks)->flatten(1);
         $items = $picks->groupBy(fn (Candidate $candidate) => $candidate->facility->id)->flatten(1);
 
-        return DB::transaction(function () use ($setup, $split, $items, $replaced) {
+        return DB::transaction(function () use ($setup, $split, $focus, $items, $replaced) {
             $replaced?->items()->delete();
             $replaced?->categories()->delete();
             $replaced?->skips()->delete();
+            $replaced?->focuses()->delete();
             $session = $replaced ?? new PracticeSession;
             $session->fill([
                 'practice_ground_id' => $setup->ground->id,
@@ -96,6 +99,11 @@ class Generator
             $session->facilities()->sync($setup->facilities->pluck('id'));
             foreach ($split->categories as $position => $category) {
                 $session->categories()->create(['position' => $position, 'sg_category' => $category['category'], 'minutes' => $category['minutes']]);
+                $group = $focus->distanceGroup($category['category']);
+                $miss = $focus->miss($category['category']);
+                if ($group !== null || $miss !== null) {
+                    $session->focuses()->create(['sg_category' => $category['category'], 'distance_group_id' => $group?->id, 'miss_direction' => $miss]);
+                }
             }
             foreach ($split->skips as $skip) {
                 $session->skips()->create(['sg_category' => $skip['category'], 'reason' => $skip['reason']]);

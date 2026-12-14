@@ -7,6 +7,7 @@ use App\Enums\SgCategory;
 use App\Models\Drill;
 use App\Models\Facility;
 use App\Models\GameVersion;
+use Illuminate\Support\Collection;
 
 /** A Game or Drill from the Catalogue that today's Facilities allow, where it would be played and for how long. */
 final readonly class Candidate
@@ -46,6 +47,12 @@ final readonly class Candidate
     public function name(): string
     {
         return $this->version->name ?? $this->drill->name;
+    }
+
+    /** @return Collection<int, string> the distance groups it works in */
+    public function distanceGroupIds(): Collection
+    {
+        return ($this->version ?? $this->drill)->distanceGroups->pluck('id');
     }
 
     public function isGame(): bool

@@ -41,7 +41,7 @@ function rowsOwnedBy(User $user): array
 
 /**
  * A Baseline, a Round on it with advanced stats, settings defaulting to it, a Variation
- * written for them, and a Practice Session playing it, as a golfer builds them up.
+ * written for them, and a Practice Session with a Focus playing it, as a golfer builds them up.
  */
 function withGolferData(User $user): User
 {
@@ -59,6 +59,7 @@ function withGolferData(User $user): User
     $session->facilities()->attach($range->id);
     $session->categories()->create(['position' => 0, 'sg_category' => 'off_the_tee', 'minutes' => 55]);
     $session->skips()->create(['sg_category' => 'putting', 'reason' => 'no putting green today']);
+    $session->focuses()->create(['sg_category' => 'off_the_tee', 'miss_direction' => 'left']);
     $session->items()->create([
         'position' => 1, 'kind' => 'game', 'sg_category' => 'off_the_tee', 'facility_id' => $range->id, 'minutes' => 7,
         'game_id' => $version->game_id, 'game_version_id' => $version->id, 'variation_id' => $variation->id,

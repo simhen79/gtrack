@@ -143,6 +143,7 @@ email: string,
 name: string | null,
 permissions: string[],
 };
+export type MissDirection = 'left' | 'right' | 'long' | 'short';
 export type OldSpellingData = {
 spelling: string,
 rounds: number,
@@ -174,6 +175,7 @@ ball_cap: number | null,
 facility_ids: string[],
 categories: SessionCategoryData[],
 skips: SessionSkipData[],
+focus: SessionFocusData[],
 items: SessionItemData[],
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
@@ -243,6 +245,12 @@ export type SessionCategoryData = {
 sg_category: SgCategory,
 minutes: number,
 };
+export type SessionFocusData = {
+sg_category: SgCategory,
+distance_group_id: string | null,
+distance_group: string | null,
+miss: MissDirection | null,
+};
 export type SessionItemChoiceData = {
 id: string,
 kind: SessionItemKind,
@@ -273,6 +281,7 @@ down: number | null,
 score_better: ScoreBetter | null,
 wording: string | null,
 scoring: string | null,
+focus: string | null,
 };
 export type SessionItemKind = 'warm_up' | 'drill' | 'game';
 export type SessionSkipData = {

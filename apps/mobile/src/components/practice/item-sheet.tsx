@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import {
   CATEGORIES,
   CategoryBadge,
+  FocusChip,
   LevelMeter,
   Section,
   targetsText,
@@ -130,6 +131,7 @@ function ItemBody({
             Never played: starts at Level {item.level} from your Handicap Index.
           </Text>
         )}
+        {item.focus && <FocusChip text={item.focus} />}
       </View>
 
       {problem && (

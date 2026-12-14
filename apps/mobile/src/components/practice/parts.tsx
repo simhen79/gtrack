@@ -29,6 +29,17 @@ export function CategoryBadge({ category }: { category: SgCategory }) {
   );
 }
 
+/** The one line saying Focus played a part in a pick, such as "Picked for your 150 m+ Approach". */
+export function FocusChip({ text }: { text: string }) {
+  return (
+    <View className="h-7 self-start justify-center rounded-[6px] bg-surface-tertiary px-2.5">
+      <Text className="text-[12px] text-foreground" style={{ fontFamily: fonts.bold }}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
 /** Five pips beside "Level N", so a screen reader hears "Level 3 of 5". */
 export function LevelMeter({ level }: { level: number }) {
   return (
