@@ -22,6 +22,7 @@ $userIdWithoutCascade = [
 $foreignKeysWithoutCascade = [
     'rounds.baseline_id' => 'Restricts, so a Baseline with Rounds can\'t be deleted. AccountController::destroy() deletes the golfer\'s Rounds before the user.',
     'settings.default_baseline_id' => 'Sets null: deleting a Baseline mustn\'t delete the settings. It never holds deletion back, and settings cascade from users.',
+    'session_items.variation_id' => 'Sets null: deleting a Variation mustn\'t delete a Session Item. Variations are retired, never deleted, so only Delete my account removes a golfer\'s own, and their Session Items cascade from users with them.',
 ];
 
 // Fail closed: a foreign key from a golfer-owned table out to a shared one cascades
@@ -35,6 +36,11 @@ $sharedKeysWithoutCascade = [
     'practice_ground_feature.feature_id' => 'With facility_id, the same key as practice_ground_feature.facility_id.',
     'round_sg_bands.sg_band_id' => 'Restricts, so an SG band a Round\'s Strokes Gained was worked out with can\'t be deleted. Deleting a golfer deletes their Rounds, never a band.',
     'variations.game_version_id' => 'Restricts, so a Game version with Variations can\'t be deleted. Deleting a golfer deletes their Variations, never a Game.',
+    'practice_session_facility.facility_id' => 'Restricts, so a Facility a Practice Session had on hand can\'t be deleted. Deleting a golfer deletes their Practice Sessions, never a Facility.',
+    'session_items.facility_id' => 'Restricts, so a Facility a Session Item is played at can\'t be deleted. Deleting a golfer deletes their Session Items, never a Facility.',
+    'session_items.game_id' => 'Restricts, so a Game a Session Item plays can\'t be deleted: Games are retired, never deleted. Deleting a golfer deletes their Session Items, never a Game.',
+    'session_items.game_version_id' => 'Restricts, so a Game version a Session Item plays can\'t be deleted. Deleting a golfer deletes their Session Items, never a Game version.',
+    'session_items.drill_id' => 'Restricts, so a Drill a Session Item plays can\'t be deleted: Drills are retired, never deleted. Deleting a golfer deletes their Session Items, never a Drill.',
 ];
 
 /** @return Collection<int, object{table: string, column: string, references: string, on_delete: string}> */

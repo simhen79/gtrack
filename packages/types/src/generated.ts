@@ -163,6 +163,20 @@ practice_grounds: PracticeGroundData[],
 archived: PracticeGroundData[],
 facilities: FacilityData[],
 };
+export type PracticeSessionData = {
+id: string,
+status: PracticeSessionStatus,
+date: string,
+practice_ground_id: string,
+practice_ground_name: string,
+minutes: number,
+ball_cap: number | null,
+facility_ids: string[],
+categories: SessionCategoryData[],
+skips: SessionSkipData[],
+items: SessionItemData[],
+};
+export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
 export type Role = 'admin' | 'golfer';
 export type RoundCourseData = {
 id: string,
@@ -225,6 +239,46 @@ name: string,
 };
 export type ScoreBetter = 'higher' | 'lower';
 export type ScoreEntry = 'counter' | 'pad' | 'timer';
+export type SessionCategoryData = {
+sg_category: SgCategory,
+minutes: number,
+};
+export type SessionItemChoiceData = {
+id: string,
+kind: SessionItemKind,
+sg_category: SgCategory,
+name: string,
+minutes: number,
+balls: number | null,
+level: number | null,
+starting_level: boolean,
+};
+export type SessionItemData = {
+id: string,
+position: number,
+kind: SessionItemKind,
+sg_category: SgCategory | null,
+facility_id: string,
+facility_name: string,
+name: string,
+minutes: number,
+balls: number | null,
+game_id: string | null,
+game_version_id: string | null,
+drill_id: string | null,
+level: number | null,
+starting_level: boolean,
+up: number | null,
+down: number | null,
+score_better: ScoreBetter | null,
+wording: string | null,
+scoring: string | null,
+};
+export type SessionItemKind = 'warm_up' | 'drill' | 'game';
+export type SessionSkipData = {
+sg_category: SgCategory,
+reason: string,
+};
 export type SgBandData = {
 id: string,
 sg_category: SgCategory,
@@ -248,6 +302,11 @@ export type SignedInUserData = {
 id: string,
 email: string,
 };
+export type SplitData = {
+categories: SessionCategoryData[],
+skips: SessionSkipData[],
+range_bay_minutes: number | null,
+};
 export type StartingLevelData = {
 from: string | null,
 level: number,
@@ -264,6 +323,12 @@ played_on: string,
 course_name: string,
 holes: number,
 score: number,
+};
+export type UnplannedSetupData = {
+practice_ground_id: string | null,
+minutes: number,
+facility_ids: string[],
+ball_cap: number | null,
 };
 export type VariationData = {
 id: string,
