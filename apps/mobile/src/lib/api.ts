@@ -16,6 +16,16 @@ export class Invalid extends Error {
   }
 }
 
+/** A page of the Laravel web app, for what only a browser can do, such as Google sign-in. */
+export function webUrl(path: string): string {
+  if (!baseUrl) {
+    throw new Error(
+      'EXPO_PUBLIC_API_URL isn’t set. Add it to apps/mobile/.env.local and restart Metro.',
+    );
+  }
+  return `${baseUrl}${path}`;
+}
+
 export const getToken = () => SecureStore.getItemAsync(TOKEN_KEY);
 export const setToken = (token: string) => SecureStore.setItemAsync(TOKEN_KEY, token);
 export const clearToken = () => SecureStore.deleteItemAsync(TOKEN_KEY);

@@ -17,6 +17,7 @@
     "expo-splash-screen": "~58.0.14",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-web-browser": "~58.0.8",
     "heroui-native": "1.0.11",
     "metro": "0.87.1",
     "metro-cache": "0.87.1",

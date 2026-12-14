@@ -1,7 +1,9 @@
 import type { MeData } from '@gtrack/types';
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
-import { api, clearToken, getToken, setToken, SignedOut } from './api';
+import { api, clearToken, getToken, setToken, SignedOut, webUrl } from './api';
 
 type Session = {
   /** undefined while the stored token is being checked */
@@ -12,6 +14,8 @@ type Session = {
   refresh: () => Promise<void>;
   sendCode: (email: string) => Promise<void>;
   signIn: (email: string, code: string) => Promise<void>;
+  /** Throws Google's refusal as an Error; resolves signed out when the golfer closes the browser. */
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 
@@ -58,6 +62,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [loadMe],
   );
 
+  // The web's Google sign-in runs in the phone's sign-in browser and hands back a
+  // one-time code, which is swapped for a token: the token never appears in a URL.
+  const signInWithGoogle = useCallback(async () => {
+    const returnTo = Linking.createURL('google-sign-in');
+    const result = await WebBrowser.openAuthSessionAsync(
+      webUrl(`/auth/google?return_to=${encodeURIComponent(returnTo)}`),
+      returnTo,
+    );
+    if (result.type !== 'success') return;
+
+    const { queryParams } = Linking.parse(result.url);
+    if (typeof queryParams?.error === 'string') throw new Error(queryParams.error);
+
+    const { token } = await api<{ token: string }>('/login/google', {
+      method: 'POST',
+      body: { code: queryParams?.code, device_name: `${Platform.OS} phone` },
+    });
+    await setToken(token);
+    await loadMe();
+  }, [loadMe]);
+
   const signOut = useCallback(async () => {
     try {
       await api('/logout', { method: 'POST' });
@@ -69,7 +94,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <SessionContext.Provider value={{ me, call, refresh: loadMe, sendCode, signIn, signOut }}>
+    <SessionContext.Provider
+      value={{ me, call, refresh: loadMe, sendCode, signIn, signInWithGoogle, signOut }}
+    >
       {children}
     </SessionContext.Provider>
   );

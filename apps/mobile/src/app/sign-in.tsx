@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Card,
   FieldError,
@@ -6,36 +7,41 @@ import {
   InputOTP,
   Label,
   REGEXP_ONLY_DIGITS,
+  Separator,
   TextField,
 } from 'heroui-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
+import { GoogleMark } from '@/components/google-mark';
 import { SafeAreaView } from '@/components/safe-area-view';
 import { SignInHeading } from '@/components/sign-in-heading';
 import { Wordmark } from '@/components/wordmark';
-import { Invalid } from '@/lib/api';
+import { Invalid, Offline } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
 /** The web's sign-in pages on the phone: the wordmark, an Instrument Serif title and one card for each step. */
 export default function SignIn() {
-  const { sendCode, signIn } = useSession();
+  const { sendCode, signIn, signInWithGoogle } = useSession();
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Google's refusal reads as a message above the card, not as a fault in the email field.
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async (action: () => Promise<void>, show = setError) => {
     setBusy(true);
     setError(null);
+    setGoogleError(null);
     try {
       await action();
     } catch (e) {
-      setError(
+      show(
         e instanceof Invalid
           ? e.message
-          : e instanceof TypeError
+          : e instanceof TypeError || e instanceof Offline
             ? 'Couldn’t reach the server. Check your connection and try again.'
             : (e as Error).message,
       );
@@ -72,6 +78,14 @@ export default function SignIn() {
               <SignInHeading title="Sign in to gtrack">
                 There’s no password. We’ll email you a 6-digit code.
               </SignInHeading>
+              {googleError && (
+                <Alert status="warning">
+                  <Alert.Indicator />
+                  <Alert.Content>
+                    <Alert.Title>{googleError}</Alert.Title>
+                  </Alert.Content>
+                </Alert>
+              )}
               <Card>
                 <Card.Body className="gap-5">
                   <TextField isInvalid={!!error}>
@@ -98,6 +112,22 @@ export default function SignIn() {
                     }
                   >
                     Email me a code
+                  </Button>
+                  <View className="flex-row items-center gap-3">
+                    <Separator className="flex-1" />
+                    <Text className="text-sm text-muted" style={{ fontFamily: fonts.body }}>
+                      or
+                    </Text>
+                    <Separator className="flex-1" />
+                  </View>
+                  <Button
+                    size="lg"
+                    variant="secondary"
+                    isDisabled={busy}
+                    onPress={() => run(signInWithGoogle, setGoogleError)}
+                  >
+                    <GoogleMark />
+                    <Button.Label>Continue with Google</Button.Label>
                   </Button>
                 </Card.Body>
               </Card>

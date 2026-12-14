@@ -3,6 +3,7 @@
 use App\Data\MeData;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\EmailCodeController;
+use App\Http\Controllers\Api\GoogleController;
 use App\Http\Controllers\Api\PracticeGroundsController;
 use App\Http\Controllers\Api\PracticeSessionsController;
 use App\Http\Controllers\Api\SessionItemsController;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/login/code', [EmailCodeController::class, 'send']);
 Route::post('/login', [EmailCodeController::class, 'verify'])->middleware('throttle:10,1');
+Route::post('/login/google', [GoogleController::class, 'store'])->middleware('throttle:10,1');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', fn (Request $request) => MeData::fromUser($request->user()));
