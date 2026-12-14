@@ -5,6 +5,7 @@ use App\Models\Baseline;
 use App\Models\Facility;
 use App\Models\GameVersion;
 use App\Models\PracticeGround;
+use App\Models\PracticeSession;
 use App\Models\Round;
 use App\Models\Setting;
 use App\Models\SgBand;
@@ -39,8 +40,8 @@ function rowsOwnedBy(User $user): array
 }
 
 /**
- * A Baseline, a Round on it with advanced stats, settings defaulting to it, and a
- * Variation written for them, as a golfer builds them up.
+ * A Baseline, a Round on it with advanced stats, settings defaulting to it, a Variation
+ * written for them, and a Practice Session playing it, as a golfer builds them up.
  */
 function withGolferData(User $user): User
 {
@@ -48,11 +49,20 @@ function withGolferData(User $user): User
     $baseline = Baseline::factory()->create();
     Round::factory()->for($baseline)->create()->saveAdvancedStats(['penalties' => 1], [SgBand::value('id') => '-0.25']);
     Setting::sole()->forceFill(['default_baseline_id' => $baseline->id])->save();
-    GameVersion::factory()->published()->create()->variations()->make(['wording' => 'Aim at the left flag', 'is_plain' => false])
-        ->forceFill(['user_id' => $user->id])
-        ->save();
+    $version = GameVersion::factory()->published()->create();
+    $variation = $version->variations()->make(['wording' => 'Aim at the left flag', 'is_plain' => false])->forceFill(['user_id' => $user->id]);
+    $variation->save();
     $range = Facility::where('key', 'range_bay')->sole();
-    PracticeGround::factory()->create()->saveFacilities([$range->id], [$range->features->first()->id]);
+    $ground = PracticeGround::factory()->create();
+    $ground->saveFacilities([$range->id], [$range->features->first()->id]);
+    $session = PracticeSession::create(['practice_ground_id' => $ground->id, 'date' => '2026-12-14', 'minutes' => 60, 'status' => 'in_progress', 'started_at' => now()]);
+    $session->facilities()->attach($range->id);
+    $session->categories()->create(['position' => 0, 'sg_category' => 'off_the_tee', 'minutes' => 55]);
+    $session->skips()->create(['sg_category' => 'putting', 'reason' => 'no putting green today']);
+    $session->items()->create([
+        'position' => 1, 'kind' => 'game', 'sg_category' => 'off_the_tee', 'facility_id' => $range->id, 'minutes' => 7,
+        'game_id' => $version->game_id, 'game_version_id' => $version->id, 'variation_id' => $variation->id,
+    ]);
     app(CurrentGolfer::class)->clear();
 
     return $user;

@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PracticeSessionStatus;
+use App\Models\Concerns\BelongsToGolfer;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/** One visit's plan of Session Items. Without a Weekly Plan it's an Unplanned Session. */
+class PracticeSession extends Model
+{
+    use BelongsToGolfer, HasUuids;
+
+    /** The relations PracticeSessionData reads. */
+    public const WITH = [
+        'practiceGround', 'facilities', 'categories', 'skips',
+        'items.facility', 'items.gameVersion.levels.settings', 'items.drill',
+    ];
+
+    protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at'];
+
+    protected function casts(): array
+    {
+        return [
+            'date' => 'date',
+            'minutes' => 'integer',
+            'ball_cap' => 'integer',
+            'ai_limit_reached' => 'boolean',
+            'status' => PracticeSessionStatus::class,
+            'snapshot_revision' => 'integer',
+            'started_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<PracticeGround, $this>
+     */
+    public function practiceGround(): BelongsTo
+    {
+        return $this->belongsTo(PracticeGround::class);
+    }
+
+    /**
+     * The Facilities on hand that day.
+     *
+     * @return BelongsToMany<Facility, $this>
+     */
+    public function facilities(): BelongsToMany
+    {
+        return $this->belongsToMany(Facility::class, 'practice_session_facility')->orderBy('position');
+    }
+
+    /**
+     * @return HasMany<PracticeSessionCategory, $this>
+     */
+    public function categories(): HasMany
+    {
+        return $this->hasMany(PracticeSessionCategory::class)->orderBy('position');
+    }
+
+    /**
+     * @return HasMany<PracticeSessionSkip, $this>
+     */
+    public function skips(): HasMany
+    {
+        return $this->hasMany(PracticeSessionSkip::class);
+    }
+
+    /**
+     * @return HasMany<SessionItem, $this>
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(SessionItem::class)->orderBy('position');
+    }
+}

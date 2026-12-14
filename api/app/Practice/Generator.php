@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Practice;
+
+use App\Enums\PracticeSessionStatus;
+use App\Enums\SessionItemKind;
+use App\Models\PracticeSession;
+use App\Models\SessionItem;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * The rules-based pick for an Unplanned Session. Each SG Category's block is about one-third
+ * Drill then two-thirds Games, filled least recently played first. The Session Items follow a
+ * warm-up, grouped by Facility (the weakest category's first), weakest to strongest within each.
+ */
+class Generator
+{
+    /** A block shorter than this has no Drill. */
+    public const DRILL_MINUTES = 15;
+
+    /** How far a pick may run past what's left of its block. */
+    private const OVERRUN_MINUTES = 2;
+
+    /**
+     * Generating again replaces the golfer's Unplanned Session that hasn't started, avoiding its Games where others fit.
+     *
+     * @throws ValidationException when no Game fits the day
+     */
+    public function generate(Setup $setup): PracticeSession
+    {
+        $replaced = PracticeSession::where('status', PracticeSessionStatus::Planned)->get();
+        $rotation = Rotation::current(SessionItem::whereIn('practice_session_id', $replaced->pluck('id'))->whereNotNull('game_id')->pluck('game_id')->all());
+        $eligible = Eligible::for($setup);
+        $split = Split::for($setup, Ranking::current(), $eligible);
+        if ($split->categories === []) {
+            throw ValidationException::withMessages(['facility_ids' => 'No Game in the Catalogue fits today’s Facilities.']);
+        }
+
+        $taken = [];
+        $rangeBalls = $setup->ballCap;
+        $blocks = array_map(function (array $block) use ($eligible, $rotation, &$taken, &$rangeBalls) {
+            $candidates = $rotation->order($eligible->filter(fn (Candidate $candidate) => $candidate->category === $block['category']));
+            $fits = function (Candidate $candidate, int $left) use (&$taken, $rangeBalls) {
+                return ! in_array($candidate->id(), $taken, true)
+                    && $candidate->minutes <= $left + self::OVERRUN_MINUTES
+                    && ! ($rangeBalls !== null && $candidate->usesRangeBalls() && $candidate->balls > $rangeBalls);
+            };
+            $take = function (Candidate $candidate) use (&$taken, &$rangeBalls) {
+                $taken[] = $candidate->id();
+                if ($rangeBalls !== null && $candidate->usesRangeBalls()) {
+                    $rangeBalls -= $candidate->balls ?? 0;
+                }
+
+                return $candidate;
+            };
+
+            $picks = [];
+            $left = $block['minutes'];
+            if ($left >= self::DRILL_MINUTES) {
+                $drill = $candidates->first(fn (Candidate $candidate) => ! $candidate->isGame() && $fits($candidate, (int) round($left / 3)));
+                if ($drill !== null) {
+                    $picks[] = $take($drill);
+                    $left -= $drill->minutes;
+                }
+            }
+            foreach ($candidates->filter(fn (Candidate $candidate) => $candidate->isGame()) as $game) {
+                if ($left <= 0) {
+                    break;
+                }
+                if ($fits($game, $left)) {
+                    $picks[] = $take($game);
+                    $left -= $game->minutes;
+                }
+            }
+
+            return $picks;
+        }, $split->categories);
+
+        // Grouped by Facility in the order the blocks first reach it, keeping block order within each.
+        $picks = collect($blocks)->flatten(1);
+        $items = $picks->groupBy(fn (Candidate $candidate) => $candidate->facility->id)->flatten(1);
+
+        return DB::transaction(function () use ($setup, $split, $items, $replaced) {
+            $replaced->each->delete();
+
+            $session = PracticeSession::create([
+                'practice_ground_id' => $setup->ground->id,
+                'date' => now()->toDateString(),
+                'minutes' => $setup->minutes,
+                'ball_cap' => $setup->ballCap,
+                'status' => PracticeSessionStatus::Planned,
+            ]);
+            $session->facilities()->sync($setup->facilities->pluck('id'));
+            foreach ($split->categories as $position => $category) {
+                $session->categories()->create(['position' => $position, 'sg_category' => $category['category'], 'minutes' => $category['minutes']]);
+            }
+            foreach ($split->skips as $skip) {
+                $session->skips()->create(['sg_category' => $skip['category'], 'reason' => $skip['reason']]);
+            }
+
+            $session->items()->create([
+                'position' => 0,
+                'kind' => SessionItemKind::WarmUp,
+                'facility_id' => $items->first()?->facility->id ?? $setup->facilities->first()->id,
+                'minutes' => Split::WARM_UP_MINUTES,
+            ]);
+            foreach ($items->values() as $index => $candidate) {
+                $session->items()->create(['position' => $index + 1, ...$candidate->itemAttributes()]);
+            }
+
+            return $session;
+        });
+    }
+}

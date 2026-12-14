@@ -1,0 +1,37 @@
+<?php
+
+namespace App\Data;
+
+use App\Models\PracticeGround;
+use App\Models\PracticeSession;
+use Spatie\LaravelData\Data;
+use Spatie\TypeScriptTransformer\Attributes\TypeScript;
+
+/**
+ * The setup an Unplanned Session is generated from: the one used last time, or the first time
+ * the first Practice Ground with all its Facilities, 60 minutes and no ball cap.
+ */
+#[TypeScript]
+class UnplannedSetupData extends Data
+{
+    /** @param  list<string>  $facility_ids */
+    public function __construct(
+        /** Null while the golfer has no Practice Ground. */
+        public ?string $practice_ground_id,
+        public int $minutes,
+        public array $facility_ids,
+        public ?int $ball_cap,
+    ) {}
+
+    public static function current(): self
+    {
+        $last = PracticeSession::with('practiceGround', 'facilities')->latest()->first();
+        if ($last !== null && $last->practiceGround->archived_at === null) {
+            return new self($last->practice_ground_id, $last->minutes, $last->facilities->pluck('id')->all(), $last->ball_cap);
+        }
+
+        $ground = PracticeGround::with('facilities')->whereNull('archived_at')->orderBy('name')->first();
+
+        return new self($ground?->id, 60, $ground?->facilities->pluck('id')->all() ?? [], null);
+    }
+}
