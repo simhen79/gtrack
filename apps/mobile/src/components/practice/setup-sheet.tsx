@@ -6,10 +6,11 @@ import type {
 } from '@gtrack/types';
 import { BottomSheet, Button, Slider } from 'heroui-native';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
 import { CATEGORIES, CategoryBadge, SplitBar, SplitNotes } from '@/components/practice/parts';
+import { SheetScrollView } from '@/components/sheet-scroll-view';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
@@ -54,7 +55,13 @@ export function SetupSheet({
     <BottomSheet isOpen={draft !== null} onOpenChange={(open) => !open && onClose()}>
       <BottomSheet.Portal>
         <BottomSheet.Overlay />
-        <BottomSheet.Content snapPoints={['90%']} backgroundClassName="rounded-t-[24px] bg-overlay">
+        <BottomSheet.Content
+          snapPoints={['90%']}
+          enableOverDrag={false}
+          enableDynamicSizing={false}
+          contentContainerClassName="h-full"
+          backgroundClassName="rounded-t-[24px] bg-overlay"
+        >
           {draft && (
             <SetupBody
               draft={draft}
@@ -112,7 +119,7 @@ function SetupBody({
     });
 
   return (
-    <ScrollView contentContainerClassName="gap-5 p-5 pb-10">
+    <SheetScrollView contentContainerClassName="gap-5 p-5 pb-10">
       <BottomSheet.Title
         className="text-[20px] text-foreground"
         style={{ fontFamily: fonts.extraBold }}
@@ -276,6 +283,6 @@ function SetupBody({
       >
         <Button.Label>Regenerate with this setup</Button.Label>
       </Button>
-    </ScrollView>
+    </SheetScrollView>
   );
 }

@@ -1,7 +1,7 @@
 import type { SessionItemChoiceData, SessionItemData } from '@gtrack/types';
 import { Alert, BottomSheet, Button, Spinner } from 'heroui-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
 import {
@@ -11,6 +11,7 @@ import {
   Section,
   targetsText,
 } from '@/components/practice/parts';
+import { SheetScrollView } from '@/components/sheet-scroll-view';
 import { Invalid, Offline } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
@@ -37,7 +38,13 @@ export function ItemSheet({
     <BottomSheet isOpen={item !== null} onOpenChange={(open) => !open && onClose()}>
       <BottomSheet.Portal>
         <BottomSheet.Overlay />
-        <BottomSheet.Content snapPoints={['75%']} backgroundClassName="rounded-t-[24px] bg-overlay">
+        <BottomSheet.Content
+          snapPoints={['75%']}
+          enableOverDrag={false}
+          enableDynamicSizing={false}
+          contentContainerClassName="h-full"
+          backgroundClassName="rounded-t-[24px] bg-overlay"
+        >
           {item && (
             <ItemBody
               key={item.id + item.name}
@@ -102,7 +109,7 @@ function ItemBody({
   const pick = (choice: SessionItemChoiceData) => attempt(() => onSwapped(choice.id));
 
   return (
-    <ScrollView contentContainerClassName="gap-4 p-5 pb-10">
+    <SheetScrollView contentContainerClassName="gap-4 p-5 pb-10">
       <View className="gap-1.5">
         <View className="flex-row items-center gap-2">
           {item.sg_category && <CategoryBadge category={item.sg_category} />}
@@ -209,6 +216,6 @@ function ItemBody({
           )}
         </>
       )}
-    </ScrollView>
+    </SheetScrollView>
   );
 }
