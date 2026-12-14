@@ -175,7 +175,7 @@ ball_cap: number | null,
 facility_ids: string[],
 categories: SessionCategoryData[],
 skips: SessionSkipData[],
-focus: SessionFocusData[],
+focuses: SessionFocusData[],
 items: SessionItemData[],
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';

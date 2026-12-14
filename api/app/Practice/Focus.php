@@ -5,6 +5,8 @@ namespace App\Practice;
 use App\Enums\MissDirection;
 use App\Enums\SgCategory;
 use App\Models\DistanceGroup;
+use App\Models\PracticeSession;
+use App\Models\PracticeSessionFocus;
 use App\Models\Round;
 use App\Models\RoundSgBand;
 use App\Models\SgBand;
@@ -80,6 +82,17 @@ final readonly class Focus
         }
 
         return new self($distances, $misses);
+    }
+
+    /** The Focus a Practice Session was built with, so later picks for it keep to it. */
+    public static function ofSession(PracticeSession $session): self
+    {
+        $focuses = $session->focuses()->with('distanceGroup')->get()->keyBy(fn (PracticeSessionFocus $focus) => $focus->sg_category->value);
+
+        return new self(
+            $focuses->map(fn (PracticeSessionFocus $focus) => $focus->distanceGroup)->filter()->all(),
+            $focuses->map(fn (PracticeSessionFocus $focus) => $focus->miss_direction)->filter()->all(),
+        );
     }
 
     public function distanceGroup(SgCategory $category): ?DistanceGroup

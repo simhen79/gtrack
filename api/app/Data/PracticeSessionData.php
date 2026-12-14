@@ -19,7 +19,7 @@ class PracticeSessionData extends Data
      * @param  list<string>  $facility_ids
      * @param  list<SessionCategoryData>  $categories  weakest first
      * @param  list<SessionSkipData>  $skips
-     * @param  list<SessionFocusData>  $focus  only the SG Categories that had one
+     * @param  list<SessionFocusData>  $focuses  only the SG Categories that had one
      * @param  list<SessionItemData>  $items
      */
     public function __construct(
@@ -33,7 +33,7 @@ class PracticeSessionData extends Data
         public array $facility_ids,
         public array $categories,
         public array $skips,
-        public array $focus,
+        public array $focuses,
         public array $items,
     ) {}
 

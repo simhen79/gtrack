@@ -46,7 +46,7 @@ class SessionItemData extends Data
         public ?string $focus,
     ) {}
 
-    public static function fromItem(SessionItem $item, PracticeSessionStatus $status, Levels $levels, ?PracticeSessionFocus $focus = null): self
+    public static function fromItem(SessionItem $item, PracticeSessionStatus $status, Levels $levels, ?PracticeSessionFocus $focus): self
     {
         $version = $item->gameVersion;
         $group = $focus?->distanceGroup;
