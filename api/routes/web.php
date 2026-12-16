@@ -9,16 +9,21 @@ use App\Http\Controllers\Admin\GamesController;
 use App\Http\Controllers\Admin\StartingLevelsController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Auth\EmailCodeController;
+use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\CourseSearchController;
 use App\Http\Controllers\FallbackHandicapController;
 use App\Http\Controllers\PracticeGroundsController;
 use App\Http\Controllers\RoundsController;
 use App\Http\Controllers\TrendsController;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::inertia('/', 'home');
-    Route::inertia('/settings', 'settings/index');
+    Route::get('/settings', fn (Request $request) => Inertia::render('settings/index', ['googleLinked' => $request->user()->google_id !== null]))->name('settings');
+    Route::get('/settings/google', [GoogleController::class, 'link']);
+    Route::get('/settings/google/callback', [GoogleController::class, 'linkCallback']);
     Route::resource('rounds', RoundsController::class)->except('show');
     Route::get('/courses', [CourseSearchController::class, 'index']);
     Route::get('/trends', [TrendsController::class, 'index']);
@@ -39,6 +44,10 @@ Route::middleware('guest')->group(function () {
     Route::get('/login/code', [EmailCodeController::class, 'show'])->name('login.code');
     Route::post('/login', [EmailCodeController::class, 'verify'])->middleware('throttle:10,1');
 });
+
+// Not guest-only: a phone's sign-in browser may share cookies with a signed-in web session.
+Route::get('/auth/google', [GoogleController::class, 'redirect']);
+Route::get('/auth/google/callback', [GoogleController::class, 'callback']);
 
 Route::post('/logout', [EmailCodeController::class, 'destroy'])->middleware('auth')->name('logout');
 
