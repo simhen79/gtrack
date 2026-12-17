@@ -43,6 +43,8 @@ function Screens() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={me !== null}>
         <Stack.Screen name="(tabs)" />
+        {/* PROTOTYPE (#31): the live Practice Session variants, full screen without the tabs. */}
+        <Stack.Screen name="live-prototype" />
       </Stack.Protected>
       <Stack.Protected guard={me === null}>
         <Stack.Screen name="sign-in" />

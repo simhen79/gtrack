@@ -256,6 +256,12 @@ export default function Practice() {
               <Card.Description>
                 Each Game’s Level, targets and wording are now fixed for this Practice Session.
               </Card.Description>
+              {/* PROTOTYPE (#31): opens the live-session variants with a stub session. */}
+              <Button className="mt-2" onPress={() => router.push('/live-prototype')}>
+                <Button.Label style={{ fontFamily: fonts.extraBold }}>
+                  Play it (prototype)
+                </Button.Label>
+              </Button>
             </Card.Body>
           </Card>
         )}
@@ -313,6 +319,14 @@ export default function Practice() {
 
       {!started && (
         <View className="absolute inset-x-0 bottom-0 bg-background px-4 pt-3 pb-4">
+          {/* PROTOTYPE (#31): the live-session variants run on a stub, so no real start is needed. */}
+          <Button
+            variant="secondary"
+            className="mb-2"
+            onPress={() => router.push('/live-prototype')}
+          >
+            <Button.Label style={{ fontFamily: fonts.extraBold }}>Play it (prototype)</Button.Label>
+          </Button>
           <Button isDisabled={generating || starting || !session} onPress={start}>
             {(generating || starting) && <Spinner size="sm" />}
             <Button.Label style={{ fontFamily: fonts.extraBold }}>
