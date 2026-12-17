@@ -94,10 +94,10 @@ Platform: **W** = `@heroui/react` (web), **P** = `heroui-native` (phone). A dash
 | --- | --- | --- | --- | --- |
 | Modal | ✓ | – (Dialog) | Change carried-over Round details, swap a Session Item | `overlay`, 24px corners, `overlay-shadow`, `backdrop` |
 | AlertDialog | ✓ | – (Dialog) | Delete Round, Abandon session, delete account, Publish new version | Destructive confirms go through `ConfirmDialog` (see *Confirming* in the README): heading with the `danger` icon on its right, "Keep <thing>", confirm `danger`. Non-destructive confirms (Publish new version) use `primary` |
-| Dialog | – (Modal) | ✓ | End session early, confirm swap | As Modal |
+| Dialog | – (Modal) | ✓ | Rules in a live session (Range), connection status behind the ConnectionChip, end session early, confirm swap | As Modal |
 | Drawer | ✓ | – | Not used in v1: phone-width web navigates with the bottom tab bar | From the left, `surface` |
 | Sheet | ✓ | – (BottomSheet) | Rules on the web session view, filters on narrow web | 24px top corners |
-| BottomSheet | – (Sheet) | ✓ | Rules in a live session (Range), swap Session Item, Facility picker | `overlay` (Range: `surface` #141414), 24px top corners, big type |
+| BottomSheet | – (Sheet) | ✓ | Swap Session Item, Facility picker | `overlay` (Range: `surface` #141414), 24px top corners, big type |
 | Popover | ✓ | ✓ | Select lists, date pickers, "why picked" detail | `overlay`, 18px corners |
 
 ## Coverage

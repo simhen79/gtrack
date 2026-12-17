@@ -1,6 +1,7 @@
 import type { SessionItemData } from '@gtrack/types';
+import { PressableFeedback } from 'heroui-native';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { elapsed, total, type ItemProgress } from '@/lib/live-session';
 import { fonts } from '@/lib/theme';
 
@@ -71,9 +72,9 @@ function Control({
   grow?: number;
 }) {
   return (
-    <Pressable
+    <PressableFeedback
       onPress={onPress}
-      disabled={disabled}
+      isDisabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
@@ -88,7 +89,7 @@ function Control({
       >
         {label}
       </Text>
-    </Pressable>
+    </PressableFeedback>
   );
 }
 
@@ -103,8 +104,8 @@ function BigNumber({
     <Text
       className={
         size === 'score'
-          ? 'text-[132px] leading-[140px] text-foreground'
-          : 'text-[112px] leading-[120px] text-foreground'
+          ? 'text-[156px] leading-[156px] tracking-[-2px] text-foreground'
+          : 'text-[112px] leading-[112px] tracking-[-2px] text-foreground'
       }
       style={[{ fontFamily: fonts.extraBold }, tabular]}
     >
@@ -252,9 +253,9 @@ function CounterBody({
   const hits = total(progress);
   return (
     <>
-      <Pressable
+      <PressableFeedback
         onPress={scoring.hit}
-        disabled={full}
+        isDisabled={full}
         accessibilityRole="button"
         accessibilityLabel={`${hits} hits. Tap for a hit`}
         className="mx-4 mt-3 flex-1 items-center justify-center rounded-[20px] bg-surface"
@@ -263,7 +264,7 @@ function CounterBody({
         <Text className="text-[18px] text-muted" style={{ fontFamily: fonts.bold }}>
           {full ? 'All balls in' : 'Tap anywhere for a hit'}
         </Text>
-      </Pressable>
+      </PressableFeedback>
       <View className="pt-3.5">
         <BallPips item={item} progress={progress} />
       </View>

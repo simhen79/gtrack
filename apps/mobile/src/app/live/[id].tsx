@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
 import { ConnectionChip, type Connection } from '@/components/live/connection-chip';
-import { EndDialog, RulesDialog } from '@/components/live/dialogs';
+import { ConnectionDialog, EndDialog, RulesDialog } from '@/components/live/dialogs';
 import { clock, ScoringArea, type Scoring } from '@/components/live/scoring';
 import { CategoryBadge } from '@/components/practice/parts';
 import { Offline } from '@/lib/api';
@@ -49,6 +49,7 @@ export default function LivePracticeSession() {
   const [refused, setRefused] = useState<string | null>(null);
   const [rules, setRules] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [explaining, setExplaining] = useState(false);
   // Games left part-way, so coming back to one says so.
   const [leftPartWay, setLeftPartWay] = useState<string[]>([]);
 
@@ -199,7 +200,7 @@ export default function LivePracticeSession() {
             <Button.Label style={{ fontFamily: fonts.bold }}>End</Button.Label>
           </Button>
           <ItemCount index={index} count={state.items.length} onGo={go} />
-          <ConnectionChip connection={connection} onPress={upload} />
+          <ConnectionChip connection={connection} onPress={() => setExplaining(true)} />
         </View>
 
         {/* Each segment is a Session Item: tap one to go to it. The tap area is taller than the bar. */}
@@ -252,6 +253,12 @@ export default function LivePracticeSession() {
       <ScoringArea item={item} progress={progress} scoring={scoring} />
 
       <RulesDialog item={item} open={rules} onOpenChange={setRules} />
+      <ConnectionDialog
+        connection={connection}
+        open={explaining}
+        onOpenChange={setExplaining}
+        onRetry={upload}
+      />
       <EndDialog
         open={ending}
         onOpenChange={setEnding}

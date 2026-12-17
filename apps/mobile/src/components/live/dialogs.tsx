@@ -3,6 +3,11 @@ import { Button, Dialog } from 'heroui-native';
 import { ScrollView, Text, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
+import {
+  connectionExplanation,
+  connectionWords,
+  type Connection,
+} from '@/components/live/connection-chip';
 import { Section, targetsText } from '@/components/practice/parts';
 import { fonts } from '@/lib/theme';
 
@@ -89,6 +94,46 @@ export function EndDialog({
               }}
             >
               <Button.Label>End Practice Session</Button.Label>
+            </Button>
+          </View>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog>
+  );
+}
+
+/** Behind the ConnectionChip: what is queued, and a way to upload it now. */
+export function ConnectionDialog({
+  connection,
+  open,
+  onOpenChange,
+  onRetry,
+}: {
+  connection: Connection;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onRetry: () => void;
+}) {
+  return (
+    <Dialog isOpen={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay />
+        <Dialog.Content className="gap-4">
+          <Dialog.Title>{connectionWords(connection)}</Dialog.Title>
+          <Dialog.Description>{connectionExplanation(connection)}</Dialog.Description>
+          <View className="gap-2">
+            {connection.kind === 'offline' && (
+              <Button
+                onPress={() => {
+                  onOpenChange(false);
+                  onRetry();
+                }}
+              >
+                <Button.Label>Try again</Button.Label>
+              </Button>
+            )}
+            <Button variant="tertiary" onPress={() => onOpenChange(false)}>
+              <Button.Label>Close</Button.Label>
             </Button>
           </View>
         </Dialog.Content>

@@ -7,16 +7,38 @@ export type Connection =
   | { kind: 'offline'; saved: number }
   | { kind: 'uploading'; sent: number; of: number };
 
+const scores = (count: number) => `${count} ${count === 1 ? 'score' : 'scores'}`;
+
 export const connectionWords = (connection: Connection) =>
   connection.kind === 'online'
     ? 'Online'
     : connection.kind === 'offline'
-      ? `Offline · ${connection.saved} ${connection.saved === 1 ? 'score' : 'scores'} saved`
+      ? `Offline · ${scores(connection.saved)} saved`
       : `Uploading ${connection.sent} of ${connection.of}`;
+
+/** What's queued, for the explanation behind the chip. */
+export const connectionExplanation = (connection: Connection) =>
+  connection.kind === 'online'
+    ? 'Everything you’ve scored is uploaded.'
+    : connection.kind === 'offline'
+      ? `${scores(connection.saved)} saved on this phone, waiting to upload. Keep playing: they upload with your next score, or try again now.`
+      : 'Uploading what you’ve scored. Keep playing.';
+
+/** Outline, mark and colour for each state, so the chip reads without colour too. */
+const looks = {
+  online: { color: 'success', border: 'border-success', mark: null, markClass: '' },
+  offline: { color: 'warning', border: 'border-warning', mark: '⊘', markClass: 'text-warning' },
+  uploading: {
+    color: 'default',
+    border: 'border-foreground',
+    mark: '↑',
+    markClass: 'text-foreground',
+  },
+} as const;
 
 /**
  * Always in the live header. Outline, mark and words all change, so it reads without colour.
- * Tapping it tries the upload again.
+ * Tapping it explains what is queued.
  */
 export function ConnectionChip({
   connection,
@@ -26,39 +48,27 @@ export function ConnectionChip({
   onPress: () => void;
 }) {
   const words = connectionWords(connection);
+  const look = looks[connection.kind];
   return (
     <Chip
       variant="tertiary"
-      color={
-        connection.kind === 'online'
-          ? 'success'
-          : connection.kind === 'offline'
-            ? 'warning'
-            : 'default'
-      }
+      color={look.color}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={words}
+      accessibilityHint="Explains what is waiting to upload"
       background={null}
-      className={`rounded-full border-2 bg-transparent px-3 py-1.5 ${
-        connection.kind === 'online'
-          ? 'border-success'
-          : connection.kind === 'offline'
-            ? 'border-warning'
-            : 'border-foreground'
-      }`}
+      className={`rounded-full border-2 bg-transparent px-3 py-1.5 ${look.border}`}
       style={{ borderStyle: connection.kind === 'offline' ? 'dashed' : 'solid' }}
     >
-      {connection.kind === 'online' && <View className="h-2 w-2 rounded-full bg-success" />}
-      {connection.kind !== 'online' && (
-        <Text
-          className={`text-[13px] ${connection.kind === 'offline' ? 'text-warning' : 'text-foreground'}`}
-          style={{ fontFamily: fonts.extraBold }}
-        >
-          {connection.kind === 'offline' ? '⊘' : '↑'}
+      {look.mark === null ? (
+        <View className="h-2 w-2 rounded-full bg-success" />
+      ) : (
+        <Text className={`text-[12px] ${look.markClass}`} style={{ fontFamily: fonts.extraBold }}>
+          {look.mark}
         </Text>
       )}
-      <Chip.Label className="text-[13px] text-foreground" style={{ fontFamily: fonts.bold }}>
+      <Chip.Label className="text-[12px] text-foreground" style={{ fontFamily: fonts.bold }}>
         {words}
       </Chip.Label>
     </Chip>
