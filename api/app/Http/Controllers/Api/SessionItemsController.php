@@ -36,7 +36,8 @@ class SessionItemsController extends Controller
         $pick = Swap::alternatives($item)->first(fn (Candidate $candidate) => $candidate->id() === $request->input('id'))
             ?? throw ValidationException::withMessages(['id' => "Pick another {$noun} in the same SG Category that fits today."]);
 
-        $item->update($pick->itemAttributes());
+        // Picked by hand, so Focus didn't pick it.
+        $item->update([...$pick->itemAttributes(), 'picked_for_focus' => false]);
 
         return PracticeSessionData::fromSession($practiceSession->fresh());
     }

@@ -19,7 +19,7 @@ class SessionItem extends Model
 
     protected $fillable = [
         'position', 'kind', 'sg_category', 'facility_id', 'minutes', 'balls', 'game_id',
-        'game_version_id', 'drill_id', 'variation_id', 'started_at', 'level', 'up', 'down', 'wording',
+        'game_version_id', 'drill_id', 'variation_id', 'picked_for_focus', 'started_at', 'level', 'up', 'down', 'wording',
     ];
 
     protected function casts(): array
@@ -30,6 +30,7 @@ class SessionItem extends Model
             'sg_category' => SgCategory::class,
             'minutes' => 'integer',
             'balls' => 'integer',
+            'picked_for_focus' => 'boolean',
             'started_at' => 'datetime',
             'level' => 'integer',
             'up' => 'integer',

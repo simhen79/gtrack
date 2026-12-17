@@ -333,3 +333,11 @@ function gameFields(array $overrides = []): array
         ...$overrides,
     ];
 }
+
+/** A distance group by its content-format name, such as "100-150" or "5+". */
+function distanceGroupId(string $category, string $name): ?string
+{
+    return DistanceGroup::where('sg_category', $category)->get()
+        ->first(fn (DistanceGroup $group) => $group->min_metres.($group->max_metres === null ? '+' : "-{$group->max_metres}") === $name)
+        ?->id;
+}

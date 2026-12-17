@@ -37,6 +37,7 @@ $sharedKeysWithoutCascade = [
     'round_sg_bands.sg_band_id' => 'Restricts, so an SG band a Round\'s Strokes Gained was worked out with can\'t be deleted. Deleting a golfer deletes their Rounds, never a band.',
     'variations.game_version_id' => 'Restricts, so a Game version with Variations can\'t be deleted. Deleting a golfer deletes their Variations, never a Game.',
     'practice_session_facility.facility_id' => 'Restricts, so a Facility a Practice Session had on hand can\'t be deleted. Deleting a golfer deletes their Practice Sessions, never a Facility.',
+    'practice_session_focuses.distance_group_id' => 'Restricts, so a distance group a Practice Session\'s Focus names can\'t be deleted. Deleting a golfer deletes their Practice Sessions, never a distance group.',
     'session_items.facility_id' => 'Restricts, so a Facility a Session Item is played at can\'t be deleted. Deleting a golfer deletes their Session Items, never a Facility.',
     'session_items.game_id' => 'Restricts, so a Game a Session Item plays can\'t be deleted: Games are retired, never deleted. Deleting a golfer deletes their Session Items, never a Game.',
     'session_items.game_version_id' => 'Restricts, so a Game version a Session Item plays can\'t be deleted. Deleting a golfer deletes their Session Items, never a Game version.',

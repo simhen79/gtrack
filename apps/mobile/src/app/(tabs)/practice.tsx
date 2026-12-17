@@ -15,6 +15,7 @@ import {
   CATEGORIES,
   CategoryBadge,
   FACILITY_SHORT,
+  FocusChip,
   LevelMeter,
   NoConnection,
   SplitBar,
@@ -411,6 +412,7 @@ function ItemRow({
             Unscored
           </Text>
         )}
+        {item.focus && <FocusChip text={item.focus} />}
       </View>
       <Icon name="ChevronRight" color={chevron} size={16} />
     </Pressable>

@@ -13,14 +13,6 @@ function catalogueContent(): array
     return Yaml::parseFile(database_path('catalogue/v1.yaml'));
 }
 
-/** A distance group by its content-format name, such as "100-150" or "5+". */
-function distanceGroupId(string $category, string $name): ?string
-{
-    return DistanceGroup::where('sg_category', $category)->get()
-        ->first(fn (DistanceGroup $group) => $group->min_metres.($group->max_metres === null ? '+' : "-{$group->max_metres}") === $name)
-        ?->id;
-}
-
 /**
  * The links of a Game or Drill in the content file, as the editors post them.
  *

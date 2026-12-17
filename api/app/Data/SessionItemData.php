@@ -6,6 +6,7 @@ use App\Enums\PracticeSessionStatus;
 use App\Enums\ScoreBetter;
 use App\Enums\SessionItemKind;
 use App\Enums\SgCategory;
+use App\Models\PracticeSessionFocus;
 use App\Models\SessionItem;
 use App\Practice\Levels;
 use Spatie\LaravelData\Data;
@@ -41,11 +42,14 @@ class SessionItemData extends Data
         /** A Game's rules at its Level, or a Drill's setup. */
         public ?string $wording,
         public ?string $scoring,
+        /** The one line saying Focus changed the pick, such as "Picked for your 150 m+ Approach". */
+        public ?string $focus,
     ) {}
 
-    public static function fromItem(SessionItem $item, PracticeSessionStatus $status, Levels $levels): self
+    public static function fromItem(SessionItem $item, PracticeSessionStatus $status, Levels $levels, ?PracticeSessionFocus $focus): self
     {
         $version = $item->gameVersion;
+        $group = $focus?->distanceGroup;
         $planned = $status === PracticeSessionStatus::Planned;
         $row = $version && $planned ? $levels->row($version) : null;
 
@@ -73,6 +77,9 @@ class SessionItemData extends Data
                 default => $item->wording,
             },
             $version?->scoring,
+            $group !== null && $item->picked_for_focus
+                ? 'Picked for your '.SessionFocusData::distance($group).' '.$item->sg_category->label()
+                : null,
         );
     }
 }

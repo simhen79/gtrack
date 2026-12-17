@@ -11,7 +11,7 @@ use App\Practice\Levels;
 use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
-/** A Practice Session with its split, any skipped SG Categories, and its Session Items in order. */
+/** A Practice Session with its split, any skipped SG Categories, the Focus it was built with, and its Session Items in order. */
 #[TypeScript]
 class PracticeSessionData extends Data
 {
@@ -19,6 +19,7 @@ class PracticeSessionData extends Data
      * @param  list<string>  $facility_ids
      * @param  list<SessionCategoryData>  $categories  weakest first
      * @param  list<SessionSkipData>  $skips
+     * @param  list<SessionFocusData>  $focuses  only the SG Categories that had one
      * @param  list<SessionItemData>  $items
      */
     public function __construct(
@@ -32,6 +33,7 @@ class PracticeSessionData extends Data
         public array $facility_ids,
         public array $categories,
         public array $skips,
+        public array $focuses,
         public array $items,
     ) {}
 
@@ -51,7 +53,10 @@ class PracticeSessionData extends Data
             $session->facilities->pluck('id')->all(),
             $session->categories->map(fn (PracticeSessionCategory $category) => new SessionCategoryData($category->sg_category, $category->minutes))->all(),
             $session->skips->map(fn (PracticeSessionSkip $skip) => new SessionSkipData($skip->sg_category, $skip->reason))->all(),
-            $session->items->map(fn (SessionItem $item) => SessionItemData::fromItem($item, $session->status, $levels))->all(),
+            $session->focuses->map(SessionFocusData::fromFocus(...))->all(),
+            $session->items->map(fn (SessionItem $item) => SessionItemData::fromItem(
+                $item, $session->status, $levels, $session->focuses->firstWhere('sg_category', $item->sg_category),
+            ))->all(),
         );
     }
 }

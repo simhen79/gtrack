@@ -9,11 +9,11 @@ use Illuminate\Support\Collection;
 class Swap
 {
     /**
-     * Least recently played first.
+     * Least recently played first, after those in the Practice Session's Focus unless `$withFocus` is false.
      *
      * @return Collection<int, Candidate>
      */
-    public static function alternatives(SessionItem $item): Collection
+    public static function alternatives(SessionItem $item, bool $withFocus = true): Collection
     {
         $session = $item->practiceSession;
         $setup = Setup::ofSession($session);
@@ -22,7 +22,7 @@ class Swap
         $rangeBalls = $setup->ballCap === null ? null
             : $setup->ballCap - $others->where('facility_id', $setup->facility('range_bay')?->id)->sum('balls');
 
-        return Rotation::current()->order(Eligible::for($setup)->filter(fn (Candidate $candidate) => $candidate->category === $item->sg_category
+        return Rotation::current(focus: $withFocus ? Focus::ofSession($session) : null)->order(Eligible::for($setup)->filter(fn (Candidate $candidate) => $candidate->category === $item->sg_category
             && $candidate->kind === $item->kind
             && ! $inSession->contains($candidate->id())
             && $candidate->minutes <= $item->minutes + Generator::OVERRUN_MINUTES

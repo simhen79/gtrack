@@ -17,8 +17,8 @@ class PracticeSession extends Model
 
     /** The relations PracticeSessionData reads. */
     public const WITH = [
-        'practiceGround', 'facilities', 'categories', 'skips',
-        'items.facility', 'items.gameVersion.levels.settings', 'items.drill',
+        'practiceGround', 'facilities', 'categories', 'skips', 'focuses.distanceGroup',
+        'items.facility', 'items.gameVersion.levels.settings', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
     ];
 
     protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at'];
@@ -68,6 +68,16 @@ class PracticeSession extends Model
     public function skips(): HasMany
     {
         return $this->hasMany(PracticeSessionSkip::class);
+    }
+
+    /**
+     * The Focus it was built with, in the SG Categories that had one.
+     *
+     * @return HasMany<PracticeSessionFocus, $this>
+     */
+    public function focuses(): HasMany
+    {
+        return $this->hasMany(PracticeSessionFocus::class);
     }
 
     /**

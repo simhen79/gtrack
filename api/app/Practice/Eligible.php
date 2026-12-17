@@ -15,8 +15,8 @@ class Eligible
      */
     public static function for(Setup $setup): Collection
     {
-        $games = GameVersion::with('facilities', 'features', 'levels.settings')->status(GameStatus::Published)->get();
-        $drills = Drill::with('facilities', 'features')->whereNull('retired_at')->get();
+        $games = GameVersion::with('facilities', 'features', 'distanceGroups', 'levels.settings')->status(GameStatus::Published)->get();
+        $drills = Drill::with('facilities', 'features', 'distanceGroups')->whereNull('retired_at')->get();
         $featureIds = $setup->featureIds();
 
         return $games->concat($drills)

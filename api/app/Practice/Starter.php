@@ -53,7 +53,9 @@ class Starter
         if ($version === null) {
             $replacement = Swap::alternatives($item)->first(fn (Candidate $candidate) => $candidate->isGame())
                 ?? throw self::refusal("{$item->gameVersion->name} has left the Catalogue and no other Game fits today. Regenerate the Practice Session.");
-            $item->fill($replacement->itemAttributes());
+            $plain = Swap::alternatives($item, withFocus: false)->first(fn (Candidate $candidate) => $candidate->isGame());
+            // Focus changed the replacement when, without it, a different Game would have been picked.
+            $item->fill([...$replacement->itemAttributes(), 'picked_for_focus' => $replacement->id() !== $plain->id()]);
             $version = $replacement->version;
         } elseif ($version->id !== $item->game_version_id) {
             $item->fill(Candidate::of($version, $item->facility)->itemAttributes());
