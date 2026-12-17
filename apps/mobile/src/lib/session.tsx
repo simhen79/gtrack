@@ -5,6 +5,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { api, clearToken, getToken, setToken, SignedOut, webUrl } from './api';
+import { googleReturnUrl } from './google-return-url';
 
 type Session = {
   /** undefined while the stored token is being checked */
@@ -68,7 +69,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The code is bound to a verifier only this app holds (RFC 7636), so another app
   // that catches it on its way back can't swap it.
   const signInWithGoogle = useCallback(async () => {
-    const returnTo = Linking.createURL('google-sign-in');
+    const returnTo = googleReturnUrl();
     const verifier = `${Crypto.randomUUID()}-${Crypto.randomUUID()}`;
     const challenge = (
       await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, verifier, {
