@@ -282,6 +282,12 @@ score_better: ScoreBetter | null,
 wording: string | null,
 scoring: string | null,
 focus: string | null,
+score_entry: ScoreEntry | null,
+pad_values: number[],
+started_at: string | null,
+score: number | null,
+setbacks: number | null,
+played_at: string | null,
 };
 export type SessionItemKind = 'warm_up' | 'drill' | 'game';
 export type SessionSkipData = {
@@ -338,6 +344,7 @@ practice_ground_id: string | null,
 minutes: number,
 facility_ids: string[],
 ball_cap: number | null,
+in_progress_id: string | null,
 };
 export type VariationData = {
 id: string,

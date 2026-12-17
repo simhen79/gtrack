@@ -62,8 +62,8 @@ function withGolferData(User $user): User
     $session->focuses()->create(['sg_category' => 'off_the_tee', 'miss_direction' => 'left']);
     $session->items()->create([
         'position' => 1, 'kind' => 'game', 'sg_category' => 'off_the_tee', 'facility_id' => $range->id, 'minutes' => 7,
-        'game_id' => $version->game_id, 'game_version_id' => $version->id, 'variation_id' => $variation->id,
-    ]);
+        'game_id' => $version->game_id, 'game_version_id' => $version->id, 'variation_id' => $variation->id, 'started_at' => now(),
+    ])->score()->create(['score' => 7, 'played_at' => now()]);
     app(CurrentGolfer::class)->clear();
 
     return $user;

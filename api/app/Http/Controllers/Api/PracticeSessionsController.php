@@ -6,7 +6,9 @@ use App\Data\PracticeSessionData;
 use App\Http\Controllers\Controller;
 use App\Models\PracticeSession;
 use App\Practice\Starter;
+use App\Practice\Upload;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class PracticeSessionsController extends Controller
 {
@@ -22,5 +24,22 @@ class PracticeSessionsController extends Controller
 
         // laravel-data answers a POST with 201 Created, but starting creates nothing: answer 200.
         return response()->json($this->show($practiceSession->fresh()));
+    }
+
+    /** The phone's whole live state, after each finished Session Item and on ending. */
+    public function snapshot(Request $request, PracticeSession $practiceSession, Upload $upload): PracticeSessionData
+    {
+        $snapshot = $request->validate([
+            'status' => ['required', 'in:in_progress,completed,abandoned'],
+            'items' => ['present', 'array'],
+            'items.*.id' => ['required', 'string', 'distinct'],
+            'items.*.started_at' => ['nullable', 'date'],
+            'items.*.score' => ['nullable', 'integer'],
+            'items.*.setbacks' => ['nullable', 'integer', 'min:0'],
+            'items.*.played_at' => ['nullable', 'date', 'required_with:items.*.score'],
+        ]);
+        $upload->save($practiceSession, $snapshot);
+
+        return $this->show($practiceSession->fresh());
     }
 }
