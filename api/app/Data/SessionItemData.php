@@ -42,7 +42,7 @@ class SessionItemData extends Data
         /** A Game's rules at its Level, or a Drill's setup. */
         public ?string $wording,
         public ?string $scoring,
-        /** The one line saying Focus played a part, such as "Picked for your 150 m+ Approach". */
+        /** The one line saying Focus changed the pick, such as "Picked for your 150 m+ Approach". */
         public ?string $focus,
     ) {}
 
@@ -77,7 +77,7 @@ class SessionItemData extends Data
                 default => $item->wording,
             },
             $version?->scoring,
-            $group !== null && ($version ?? $item->drill)?->distanceGroups->contains($group)
+            $group !== null && $item->picked_for_focus
                 ? 'Picked for your '.SessionFocusData::distance($group).' '.$item->sg_category->label()
                 : null,
         );

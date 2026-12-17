@@ -15,12 +15,19 @@ use Illuminate\Support\Collection;
 /**
  * The part of each SG Category the golfer should work on, from the advanced stats on up to their
  * last 5 Rounds on the current Baseline. A stat needs at least 2 of those Rounds, and a tie means
- * no Focus. The distance Focus nudges which Drills and Games are picked; the miss Focus is for wording.
+ * no Focus: the lowest within a tolerance of the next. The distance Focus nudges which Drills and
+ * Games are picked; the miss Focus is for wording.
  */
 final readonly class Focus
 {
     /** A stat steers nothing until this many of the Rounds have it. */
     public const MIN_ROUNDS = 2;
+
+    /** Distance groups whose average SG per 18, in hundredths, is this close to the lowest tie with it. */
+    public const DISTANCE_TIE = 10;
+
+    /** Misses whose average percentage is this close to the most common tie with it. */
+    public const MISS_TIE = 5;
 
     /** Each SG Category's miss percentages by direction. Fairways hit, penalties, Greens in Regulation, up and downs and sand saves steer nothing. */
     private const MISSES = [
@@ -50,18 +57,17 @@ final readonly class Focus
 
         $distances = [];
         foreach ([SgCategory::Approach, SgCategory::Putting] as $category) {
-            // A Round has the stat once any of the SG Category's bands is entered; blank bands count as 0.
-            $bandIds = $bands->where('sg_category', $category)->keys();
-            $entered = $rounds->filter(fn (Round $round) => $round->sgBands->whereIn('sg_band_id', $bandIds)->isNotEmpty());
-            if ($entered->count() < self::MIN_ROUNDS) {
-                continue;
-            }
-            // Summed over the same Rounds, so the lowest sum is the lowest average.
-            $group = self::only($groups->where('sg_category', $category)->mapWithKeys(fn (DistanceGroup $group) => [
-                $group->id => $entered->sum(fn (Round $round) => $round->sgBands
-                    ->filter(fn (RoundSgBand $value) => $bands[$value->sg_band_id]->distance_group_id === $group->id)
-                    ->sum(fn (RoundSgBand $value) => $round->per18($value->value))),
-            ]), lowest: true);
+            // Blank bands are left out: each distance group is averaged over only the Rounds where it was entered.
+            $averages = $groups->where('sg_category', $category)->mapWithKeys(function (DistanceGroup $group) use ($rounds, $bands) {
+                $perRound = $rounds->map(function (Round $round) use ($bands, $group) {
+                    $entered = $round->sgBands->filter(fn (RoundSgBand $value) => $bands[$value->sg_band_id]->distance_group_id === $group->id);
+
+                    return $entered->isEmpty() ? null : $entered->sum(fn (RoundSgBand $value) => $round->per18($value->value));
+                })->filter(fn (?int $total) => $total !== null);
+
+                return [$group->id => $perRound->count() < self::MIN_ROUNDS ? null : $perRound->avg()];
+            })->filter(fn (int|float|null $average) => $average !== null);
+            $group = self::only($averages, self::DISTANCE_TIE, lowest: true);
             if ($group !== null) {
                 $distances[$category->value] = $groups->find($group);
             }
@@ -75,7 +81,7 @@ final readonly class Focus
             if ($entered->count() < self::MIN_ROUNDS) {
                 continue;
             }
-            $miss = self::only(collect($fields)->map(fn (string $field) => $entered->sum(fn (Round $round) => $round->stats->{$field})), lowest: false);
+            $miss = self::only(collect($fields)->map(fn (string $field) => $entered->avg(fn (Round $round) => $round->stats->{$field})), self::MISS_TIE, lowest: false);
             if ($miss !== null) {
                 $misses[$category] = MissDirection::from($miss);
             }
@@ -114,15 +120,20 @@ final readonly class Focus
     }
 
     /**
-     * The key of the one lowest or highest total, or null when two share it.
+     * The key of the lowest or highest average, or null when there's nothing to compare it with or
+     * the next is within the tolerance. Only the top two are compared.
      *
-     * @param  Collection<string, int>  $totals
+     * @param  Collection<string, int|float>  $averages
      */
-    private static function only(Collection $totals, bool $lowest): ?string
+    private static function only(Collection $averages, int $tie, bool $lowest): ?string
     {
-        $best = $lowest ? $totals->min() : $totals->max();
-        $keys = $totals->filter(fn (int $total) => $total === $best)->keys();
+        if ($averages->count() < 2) {
+            return null;
+        }
+        $sorted = $lowest ? $averages->sort() : $averages->sortDesc();
+        [$best, $next] = $sorted->take(2)->values()->all();
 
-        return $keys->count() === 1 ? $keys->first() : null;
+        // Rounded so a gap of exactly the tolerance still ties despite float division.
+        return round(abs($next - $best), 6) <= $tie ? null : $sorted->keys()->first();
     }
 }

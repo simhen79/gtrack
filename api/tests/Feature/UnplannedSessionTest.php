@@ -599,9 +599,9 @@ it('refuses to generate an Unplanned Session when no Game in the Catalogue fits 
 
 /**
  * The golfer's Rounds on one Baseline, latest first, with Approach the weakest SG Category and
- * Off the Tee the next. Each has its band values by band label and its advanced stats.
+ * Off the Tee the next. Each has its band values by band label, its advanced stats and its holes (18 unless given).
  *
- * @param  list<array{bands?: array<string, string>, stats?: array<string, int>}>  $rounds
+ * @param  list<array{bands?: array<string, string>, stats?: array<string, int>, holes?: int}>  $rounds
  */
 function roundsWithStats(User $golfer, array $rounds): void
 {
@@ -612,6 +612,7 @@ function roundsWithStats(User $golfer, array $rounds): void
         Round::factory()->create([
             'baseline_id' => $baseline->id,
             'played_on' => now()->subDays($daysAgo + 1)->toDateString(),
+            'holes' => $entered['holes'] ?? 18,
             'sg_approach' => '-2.00', 'sg_off_the_tee' => '-1.00', 'sg_short_game' => '-0.50', 'sg_putting' => '0.50',
         ])->saveAdvancedStats(
             $entered['stats'] ?? [],
@@ -638,11 +639,11 @@ function approachGames(TestResponse $response): array
 it('works out the Approach distance Focus as the group lowest per 18 and prefers an eligible Game in it', function () {
     $golfer = golfer();
     distanceCatalogue();
-    // By group: 50–100 m -0.50, -0.40, -0.20; 100–150 m -0.50, -1.20, -0.30; 150 m+ -1.50, -0.30, -0.40.
+    // By group: 50–100 m -0.50, -0.40, -0.20; 100–150 m -0.50, -1.20, -0.30; 150 m+ -1.50, -0.30, -0.70.
     roundsWithStats($golfer, [
         ['bands' => ['50–75 m' => '-0.50', '100–125 m' => '-0.50', '150–175 m' => '-1.00', '200+ m' => '-0.50']],
         ['bands' => ['75–100 m' => '-0.40', '125–150 m' => '-1.20', '175–200 m' => '-0.30']],
-        ['bands' => ['50–75 m' => '-0.20', '100–125 m' => '-0.30', '150–175 m' => '-0.40']],
+        ['bands' => ['50–75 m' => '-0.20', '100–125 m' => '-0.30', '150–175 m' => '-0.70']],
     ]);
     $ground = groundWith($golfer, ['range_bay']);
 
@@ -762,4 +763,145 @@ it('prefers the Practice Session\'s Focus when swapping a Session Item or replac
     GameVersion::firstWhere('name', 'Flag Long')->update(['status' => 'retired', 'retired_at' => now()]);
     $this->postJson("/api/practice-sessions/{$session['id']}/start")->assertOk();
     expect(approachGames($this->getJson("/api/practice-sessions/{$session['id']}")))->toBe([['Flag Long Two', 'Picked for your 150 m+ Approach']]);
+});
+
+it('leaves blank bands out, averaging each distance group over only the Rounds where it was entered', function () {
+    $golfer = golfer();
+    distanceCatalogue();
+    // By group, blanks left out: 50–100 m +0.45, 100–150 m -0.50, 150 m+ -0.35. Counted as 0, 150 m+ would be lowest.
+    roundsWithStats($golfer, [
+        ['bands' => ['150–175 m' => '-0.30']],
+        ['bands' => ['150–175 m' => '-0.30']],
+        ['bands' => ['50–75 m' => '0.50', '100–125 m' => '-0.50', '150–175 m' => '-0.40']],
+        ['bands' => ['50–75 m' => '0.40', '100–125 m' => '-0.50', '150–175 m' => '-0.40']],
+    ]);
+    $ground = groundWith($golfer, ['range_bay']);
+
+    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+
+    expect($response->json('focuses.0.distance_group'))->toBe('100–150 m')
+        ->and(approachGames($response))->toBe([['Flag Mid', 'Picked for your 100–150 m Approach']]);
+});
+
+it('never makes a distance group the Focus when fewer than 2 recent Rounds entered it', function () {
+    $golfer = golfer();
+    distanceCatalogue();
+    // 150 m+ is entered in one Round only, so 100–150 m (-0.30 against +0.20) is the Focus.
+    roundsWithStats($golfer, [
+        ['bands' => ['150–175 m' => '-2.00']],
+        ['bands' => ['50–75 m' => '0.20', '100–125 m' => '-0.30']],
+        ['bands' => ['50–75 m' => '0.20', '100–125 m' => '-0.30']],
+    ]);
+    $ground = groundWith($golfer, ['range_bay']);
+
+    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+
+    expect($response->json('focuses.0.distance_group'))->toBe('100–150 m');
+});
+
+it('scales a 9-hole Round\'s band SG to 18 holes', function () {
+    $golfer = golfer();
+    distanceCatalogue();
+    // Per 18: 50–100 m averages -0.33; 150 m+ averages -0.60 with the 9 doubled, but only -0.30 without.
+    roundsWithStats($golfer, [
+        ['holes' => 9, 'bands' => ['50–75 m' => '0.00', '100–125 m' => '0.00', '150–175 m' => '-0.90']],
+        ['bands' => ['50–75 m' => '-0.50', '100–125 m' => '0.00', '150–175 m' => '0.00']],
+        ['bands' => ['50–75 m' => '-0.50', '100–125 m' => '0.00', '150–175 m' => '0.00']],
+    ]);
+    $ground = groundWith($golfer, ['range_bay']);
+
+    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+
+    expect($response->json('focuses.0.distance_group'))->toBe('150 m+');
+});
+
+it('has no Focus when the lowest distance group is within 0.10 SG per 18 of the next, or the most common miss within 5 percentage points', function () {
+    $golfer = golfer();
+    distanceCatalogue();
+    $close = [
+        'bands' => ['50–75 m' => '0.20', '100–125 m' => '-0.50', '150–175 m' => '-0.60'],
+        'stats' => ['fairways_missed_left_percent' => 30, 'fairways_missed_right_percent' => 25],
+    ];
+    roundsWithStats($golfer, [$close, $close]);
+    $ground = groundWith($golfer, ['range_bay']);
+
+    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+
+    expect($response->json('focuses'))->toBe([])
+        ->and(approachGames($response))->toBe([['Flag A', null]]);
+});
+
+it('makes the lowest distance group the Focus once it is more than 0.10 SG per 18 clear of the next, however close the groups below it are', function () {
+    $golfer = golfer();
+    distanceCatalogue();
+    // 150 m+ clears 100–150 m by 0.11; 50–100 m and 100–150 m are 0.05 apart.
+    $bands = ['bands' => ['50–75 m' => '-0.30', '100–125 m' => '-0.35', '150–175 m' => '-0.46']];
+    roundsWithStats($golfer, [$bands, $bands]);
+    $ground = groundWith($golfer, ['range_bay']);
+
+    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+
+    expect($response->json('focuses.0.distance_group'))->toBe('150 m+');
+});
+
+it('shows no Focus line on a Game that picking without Focus would also have chosen', function () {
+    $golfer = golfer();
+    catalogueGame('Approach Any', 'approach')->distanceGroups()->sync([
+        distanceGroupId('approach', '50-100'), distanceGroupId('approach', '100-150'), distanceGroupId('approach', '150+'),
+    ]);
+    catalogueGame('Flag Long', 'approach')->distanceGroups()->sync([distanceGroupId('approach', '150+')]);
+    catalogueGame('Fairway A', 'off_the_tee');
+    $bands = ['bands' => ['50–75 m' => '-0.10', '100–125 m' => '-0.30', '150–175 m' => '-0.90']];
+    roundsWithStats($golfer, [$bands, $bands]);
+    $ground = groundWith($golfer, ['range_bay']);
+    $this->actingAs($golfer);
+
+    // Approach Any works in every group and comes first by name, so it is picked with or without Focus.
+    $response = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    expect($response->json('focuses.0.distance_group'))->toBe('150 m+')
+        ->and(approachGames($response))->toBe([['Approach Any', null]])
+        ->and(approachGames($this->getJson("/api/practice-sessions/{$response->json('id')}")))->toBe([['Approach Any', null]]);
+
+    // Retired, it leaves only Flag Long: in the Focus, but the only pick either way.
+    GameVersion::firstWhere('name', 'Approach Any')->update(['status' => 'retired', 'retired_at' => now()]);
+    $response = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    expect(approachGames($response))->toBe([['Flag Long', null]]);
+});
+
+it('shows the Focus line on a replacement for a retired Game only when the replacement without Focus would have been a different Game', function () {
+    $golfer = golfer();
+    catalogueGame('Flag Long', 'approach')->distanceGroups()->sync([distanceGroupId('approach', '150+')]);
+    catalogueGame('Flag Long Two', 'approach')->distanceGroups()->sync([distanceGroupId('approach', '150+')]);
+    catalogueGame('Flag Mid', 'approach')->distanceGroups()->sync([distanceGroupId('approach', '100-150')]);
+    catalogueGame('Fairway A', 'off_the_tee');
+    $bands = ['bands' => ['50–75 m' => '-0.10', '100–125 m' => '-0.30', '150–175 m' => '-0.90']];
+    roundsWithStats($golfer, [$bands, $bands]);
+    $ground = groundWith($golfer, ['range_bay']);
+    $this->actingAs($golfer);
+
+    // Flag Long comes first by name, so Focus changes nothing; neither does it for its replacement, Flag Long Two.
+    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated()->json();
+    GameVersion::firstWhere('name', 'Flag Long')->update(['status' => 'retired', 'retired_at' => now()]);
+    $this->postJson("/api/practice-sessions/{$session['id']}/start")->assertOk();
+
+    expect(approachGames($this->getJson("/api/practice-sessions/{$session['id']}")))->toBe([['Flag Long Two', null]]);
+});
+
+it('shows no Focus line on a Game the golfer swapped in by hand, even one in the Focus', function () {
+    $golfer = golfer();
+    distanceCatalogue();
+    catalogueGame('Flag Long Two', 'approach')->distanceGroups()->sync([distanceGroupId('approach', '150+')]);
+    $bands = ['bands' => ['50–75 m' => '-0.10', '100–125 m' => '-0.30', '150–175 m' => '-0.90']];
+    roundsWithStats($golfer, [$bands, $bands]);
+    $ground = groundWith($golfer, ['range_bay']);
+    $this->actingAs($golfer);
+
+    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated()->json();
+    $item = collect($session['items'])->firstWhere('name', 'Flag Long');
+    expect($item['focus'])->toBe('Picked for your 150 m+ Approach');
+
+    $swapped = $this->putJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}", ['id' => GameVersion::firstWhere('name', 'Flag Long Two')->game_id])->assertOk();
+
+    expect(approachGames($swapped))->toBe([['Flag Long Two', null]])
+        ->and(approachGames($this->getJson("/api/practice-sessions/{$session['id']}")))->toBe([['Flag Long Two', null]]);
 });
