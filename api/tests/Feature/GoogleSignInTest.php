@@ -181,6 +181,21 @@ it('won\'t start the phone\'s sign-in without a challenge', function () {
     $this->get('/auth/google?return_to='.urlencode('gtrack://google-sign-in'))->assertSessionHasErrors('code_challenge');
 });
 
+/** The query string of the Google URL a response redirects to. */
+function googleQuery($response): array
+{
+    parse_str(parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
+
+    return $query;
+}
+
+it('lets the golfer choose which Google account to use, signing in or linking', function () {
+    expect(googleQuery($this->get('/auth/google')))->toHaveKey('prompt', 'select_account');
+
+    $this->actingAs(golfer());
+    expect(googleQuery($this->get('/settings/google')))->toHaveKey('prompt', 'select_account');
+});
+
 it('hands back only to the app', function () {
     $this->get('/auth/google?return_to='.urlencode('https://evil.example/steal'))->assertSessionHasErrors('return_to');
 });

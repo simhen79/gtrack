@@ -46,7 +46,9 @@ class GoogleController extends Controller
             $request->session()->forget(['google.return_to', 'google.code_challenge']);
         }
 
-        return Socialite::driver('google')->redirect();
+        // Always show Google's account chooser: otherwise a browser signed in to one
+        // Google account signs straight back in with it, and the golfer can't switch.
+        return Socialite::driver('google')->with(['prompt' => 'select_account'])->redirect();
     }
 
     public function callback(Request $request, GoogleSignIn $googleSignIn): RedirectResponse
@@ -75,7 +77,7 @@ class GoogleController extends Controller
 
     public function link(): SymfonyRedirectResponse
     {
-        return Socialite::driver('google')->redirectUrl(url('/settings/google/callback'))->redirect();
+        return Socialite::driver('google')->redirectUrl(url('/settings/google/callback'))->with(['prompt' => 'select_account'])->redirect();
     }
 
     /** Links whichever Google account the golfer picks, whatever its email: being signed in is the proof. */
