@@ -98,7 +98,7 @@ Each new Round re-ranks the SG Categories, and each session's Game scores move L
 
 Each session runs a short warm-up, then for each SG Category about one third Drills and two thirds Games, grouped by Facility to cut walking. The golfer can swap any Session Item or regenerate. A Game card may carry one line saying why it was picked, such as "Picked for your 150 m+ Approach". If an SG Category was skipped because no Facility allows it, the session says so.
 
-**6. Play it live (phone).** A black, high-contrast screen shows one Session Item at a time, with the rules behind a button. Scoring depends on the Game: a tap-anywhere counter with -1 for hit-or-miss, a large pad that adds up points or strokes with Undo, or a running clock with Cleared and Back one hole for the timed Game. A connection chip is always visible. The session survives a dropped connection or the app being killed, and uploads when it can. Ending early is allowed.
+**6. Play it live (phone).** A black, high-contrast screen shows one Session Item at a time, with the rules behind a button. Scoring depends on the Game: a counter with Hit, Miss and Undo buttons for hit-or-miss, a large pad that adds up points or strokes with Undo, or a running clock with Cleared and Back one hole for the timed Game. A connection chip is always visible. The session survives a dropped connection or the app being killed, and uploads when it can. Ending early is allowed.
 
 **7. Levels move.** Each Game has five Levels. After a session, two scores in a row beyond a target move the Game up or down one Level. After 8 weeks away from an SG Category, its Games start one Level easier.
 
@@ -141,7 +141,7 @@ gtrack is used in two very different places, and the design system has to serve 
 **At the range (phone, live session):**
 
 - Bright sun: hence the black, high-contrast live screen.
-- One hand, often holding a club or wearing a glove: large targets, tap-anywhere scoring, nothing fiddly.
+- One hand, often holding a club or wearing a glove: large buttons for every score, nothing fiddly.
 - Glanced at between shots: one Session Item at a time, the score readable from a step away.
 - Patchy signal: connection status always visible, and nothing is lost offline.
 - Mistakes happen: -1, Undo and Back one hole must be easy to reach.

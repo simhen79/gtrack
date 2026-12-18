@@ -2,7 +2,7 @@ import type { PracticeSessionData, SessionItemData } from '@gtrack/types';
 import { Button, Spinner } from 'heroui-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
@@ -63,6 +63,15 @@ export default function LivePracticeSession() {
     setRangeTheme(true);
     return () => setRangeTheme(false);
   }, []);
+
+  // Android's back button and gesture don't leave a session in progress: End does.
+  // (`gestureEnabled: false` in the root layout covers the iOS swipe.)
+  const inProgress = state?.status === 'in_progress';
+  useEffect(() => {
+    if (!inProgress) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [inProgress]);
 
   const upload = useCallback(async () => {
     const current = latest.current;

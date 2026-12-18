@@ -15,7 +15,7 @@ Platform: **W** = `@heroui/react` (web), **P** = `heroui-native` (phone). A dash
 | ToggleButton | ✓ | – (Tabs) | Show advanced stats; Grass, not mats | Off: outline; on: `highlight` |
 | ToggleButtonGroup | ✓ | – (Tabs) | Scoring type (Counter / Points pad / Timer), Day/Week, 5/10/20 Rounds | Track `surface-secondary`, selected on `segment` |
 | Toolbar | ✓ | – | Admin Catalogue filters, Round list actions | Pills with 8px gap |
-| PressableFeedback | – | ✓ | Counter tap-anywhere area, Weekly Plan day tiles, Round rows | Scale 0.98 on press, no ripple colour |
+| PressableFeedback | – | ✓ | Weekly Plan day tiles, Round rows | Scale 0.98 on press, no ripple colour |
 
 ## Navigation
 

@@ -1,6 +1,6 @@
 import type { SessionItemData } from '@gtrack/types';
 import { Button, Dialog } from 'heroui-native';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
 import {
@@ -25,13 +25,18 @@ export function RulesDialog({
     item.level !== null && item.up !== null && item.down !== null && item.score_better
       ? targetsText(item.score_better, item.level, item.up, item.down)
       : null;
+  const { height } = useWindowDimensions();
   return (
     <Dialog isOpen={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay />
-        <Dialog.Content className="max-h-[80%] gap-4">
+        <Dialog.Content className="gap-4">
           <Dialog.Title>{item.name}</Dialog.Title>
-          <ScrollView contentContainerClassName="gap-4">
+          {/* Sized to its content, scrolling only past 60% of the screen. */}
+          <ScrollView
+            style={{ flexGrow: 0, maxHeight: height * 0.6 }}
+            contentContainerClassName="gap-4"
+          >
             {item.wording && (
               <Section title={item.kind === 'game' ? 'Rules' : 'Setup'}>{item.wording}</Section>
             )}

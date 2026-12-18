@@ -59,12 +59,17 @@ export function begin(session: PracticeSessionData, now: Date): LiveSession {
   return open(state, first === -1 ? 0 : first, now);
 }
 
-const change = (state: LiveSession, patch: Partial<ItemProgress>): LiveSession => ({
-  ...state,
-  progress: state.progress.map((progress, index) =>
-    index === state.current ? { ...progress, ...patch } : progress,
-  ),
-});
+/** Changes the Session Item on screen. Finishing the last one left completes the Practice Session. */
+const change = (state: LiveSession, patch: Partial<ItemProgress>): LiveSession => {
+  const progress = state.progress.map((item, index) =>
+    index === state.current ? { ...item, ...patch } : item,
+  );
+  return {
+    ...state,
+    progress,
+    status: progress.every((item) => item.done) ? 'completed' : state.status,
+  };
+};
 
 /** Shows a Session Item, marking it played the first time. */
 export function open(state: LiveSession, index: number, now: Date): LiveSession {
@@ -154,16 +159,13 @@ export function backOneHole(state: LiveSession): LiveSession {
   });
 }
 
-/**
- * Moves on to the next unfinished Session Item, wrapping round to any left behind. With every
- * one done the Practice Session is completed.
- */
+/** Moves on to the next unfinished Session Item, wrapping round to any left behind. */
 export function next(state: LiveSession, now: Date): LiveSession {
   const unfinished = state.progress
     .map((progress, index) => ({ progress, index }))
     .filter(({ progress }) => !progress.done)
     .map(({ index }) => index);
-  if (unfinished.length === 0) return { ...state, status: 'completed' };
+  if (unfinished.length === 0) return state;
   return open(state, unfinished.find((index) => index > state.current) ?? unfinished[0], now);
 }
 

@@ -104,8 +104,8 @@ function BigNumber({
     <Text
       className={
         size === 'score'
-          ? 'text-[156px] leading-[156px] tracking-[-2px] text-foreground'
-          : 'text-[112px] leading-[112px] tracking-[-2px] text-foreground'
+          ? 'text-[156px] leading-[188px] tracking-[-2px] text-foreground'
+          : 'text-[112px] leading-[136px] tracking-[-2px] text-foreground'
       }
       style={[{ fontFamily: fonts.extraBold }, tabular]}
     >
@@ -250,22 +250,11 @@ function CounterBody({
   scoring: Scoring;
 }) {
   const full = progress.balls.length >= (item.balls ?? 0);
-  const hits = total(progress);
   return (
     <>
-      <PressableFeedback
-        onPress={scoring.hit}
-        isDisabled={full}
-        accessibilityRole="button"
-        accessibilityLabel={`${hits} hits. Tap for a hit`}
-        className="mx-4 mt-3 flex-1 items-center justify-center rounded-[20px] bg-surface"
-      >
-        <BigNumber>{hits}</BigNumber>
-        <Text className="text-[18px] text-muted" style={{ fontFamily: fonts.bold }}>
-          {full ? 'All balls in' : 'Tap anywhere for a hit'}
-        </Text>
-      </PressableFeedback>
-      <View className="pt-3.5">
+      {/* Only the buttons score, so a stray touch never counts a ball. */}
+      <View className="flex-1 items-center justify-center gap-3">
+        <BigNumber>{total(progress)}</BigNumber>
         <BallPips item={item} progress={progress} />
       </View>
       <Controls>
@@ -273,7 +262,10 @@ function CounterBody({
         {full ? (
           <Control label="Done" primary grow={1.3} onPress={scoring.finish} />
         ) : (
-          <Control label="Miss" grow={1.3} onPress={scoring.miss} />
+          <>
+            <Control label="Miss" onPress={scoring.miss} />
+            <Control label="Hit" primary onPress={scoring.hit} />
+          </>
         )}
       </Controls>
     </>

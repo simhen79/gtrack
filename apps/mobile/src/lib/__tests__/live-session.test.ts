@@ -188,7 +188,24 @@ it('moves to the next unfinished Session Item, and completes the Practice Sessio
   expect(state).toMatchObject({ current: 1, status: 'in_progress' });
 
   for (let ball = 0; ball < 4; ball++) state = miss(state);
-  state = next(finish(state, at(31)), at(31));
+  state = finish(state, at(31));
+  expect(state.status).toBe('completed');
+});
+
+it('completes the Practice Session when the last Session Item left is a timed Game cleared on hole 18', () => {
+  let state = begin(session(), at(0));
+  for (const index of [0, 1, 2]) {
+    state = open(state, index, at(1));
+    for (let ball = 0; ball < 4; ball++)
+      state = state.items[index].score_entry === 'pad' ? pad(state, 1) : miss(state);
+    state = finish(state, at(2));
+  }
+  expect(state.status).toBe('in_progress');
+
+  state = open(state, 3, at(3));
+  state = startClock(state, at(3).getTime());
+  for (let hole = 1; hole <= 18; hole++) state = cleared(state, at(40).getTime());
+
   expect(state.status).toBe('completed');
 });
 
