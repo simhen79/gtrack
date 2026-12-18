@@ -18,7 +18,7 @@ class PracticeSession extends Model
     /** The relations PracticeSessionData reads. */
     public const WITH = [
         'practiceGround', 'facilities', 'categories', 'skips', 'focuses.distanceGroup',
-        'items.facility', 'items.gameVersion.levels.settings', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
+        'items.facility', 'items.score', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
     ];
 
     protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at'];

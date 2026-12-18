@@ -4,6 +4,7 @@ namespace App\Data;
 
 use App\Enums\PracticeSessionStatus;
 use App\Enums\ScoreBetter;
+use App\Enums\ScoreEntry;
 use App\Enums\SessionItemKind;
 use App\Enums\SgCategory;
 use App\Models\PracticeSessionFocus;
@@ -19,6 +20,7 @@ use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 #[TypeScript]
 class SessionItemData extends Data
 {
+    /** @param  list<int>  $pad_values */
     public function __construct(
         public string $id,
         public int $position,
@@ -44,6 +46,17 @@ class SessionItemData extends Data
         public ?string $scoring,
         /** The one line saying Focus changed the pick, such as "Picked for your 150 m+ Approach". */
         public ?string $focus,
+        /** How the golfer scores a Game on the phone; null for the warm-up and Drills. */
+        public ?ScoreEntry $score_entry,
+        /** A pad Game's keys, in order. */
+        public array $pad_values,
+        /** Set when the golfer first opened it, so an unfinished Game counts as played. */
+        public ?string $started_at,
+        /** A finished Game's final score: seconds for a timed Game. */
+        public ?int $score,
+        /** A timed Game's times back one hole. */
+        public ?int $setbacks,
+        public ?string $played_at,
     ) {}
 
     public static function fromItem(SessionItem $item, PracticeSessionStatus $status, Levels $levels, ?PracticeSessionFocus $focus): self
@@ -80,6 +93,12 @@ class SessionItemData extends Data
             $group !== null && $item->picked_for_focus
                 ? 'Picked for your '.SessionFocusData::distance($group).' '.$item->sg_category->label()
                 : null,
+            $version?->score_entry,
+            $version?->padValues->pluck('value')->all() ?? [],
+            $item->started_at?->toIso8601String(),
+            $item->score?->score,
+            $item->score?->setbacks,
+            $item->score?->played_at->toIso8601String(),
         );
     }
 }

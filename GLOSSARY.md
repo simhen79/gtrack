@@ -60,6 +60,10 @@ _Avoid_: Ad-hoc session, quick session
 One entry in a Practice Session's order: a warm-up, a Drill or a Game.
 _Avoid_: Block, step
 
+**Session Note**:
+What the golfer writes after a Practice Session, finished or ended early, about what worked and the feels that worked. One per Practice Session, private to the golfer.
+_Avoid_: Comment, journal, reflection
+
 **Generation**:
 One run that chooses the Drills and Games for a Weekly Plan or an Unplanned Session.
 _Avoid_: Build

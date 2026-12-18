@@ -1,10 +1,8 @@
 <?php
 
 use App\Auth\CurrentGolfer;
-use App\Enums\SgCategory;
 use App\Models\Baseline;
 use App\Models\Drill;
-use App\Models\Feature;
 use App\Models\GameVersion;
 use App\Models\PracticeGround;
 use App\Models\PracticeSession;
@@ -15,86 +13,6 @@ use App\Practice\Generator;
 use App\Practice\Setup;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
-
-/**
- * A published Game in the Catalogue with its plain Variation and, unless `levels` is false,
- * five Levels of `{zone}` from 30 m at Level 1 to 10 m at Level 5, with targets up 5 and
- * down 1 at Level 1, rising by one a Level.
- *
- * @param  array<string, mixed>  $attributes
- */
-function catalogueGame(string $name, string $category, array $attributes = [], ?string $facility = null, bool $levels = true): GameVersion
-{
-    $factory = GameVersion::factory()->published();
-    $version = ($levels ? $factory->withLevels([[5, 1], [6, 2], [7, 3], [8, 4], [9, 5]]) : $factory)->create([
-        'name' => $name,
-        'sg_category' => $category,
-        'rules' => $levels ? "Play {$name}. Land within {zone} m of the target." : "Play {$name}.",
-        ...$attributes,
-    ]);
-    if ($facility !== null) {
-        $version->facilities()->sync([facilityId($facility)]);
-    }
-    $version->variations()->create(['wording' => $version->rules, 'is_plain' => true]);
-
-    return $version;
-}
-
-/** A Drill in the Catalogue, at the first Facility its SG Category allows unless one is given. */
-function catalogueDrill(string $name, string $category, int $balls = 15, ?string $facility = null): Drill
-{
-    $drill = Drill::factory()->create(['name' => $name, 'sg_category' => $category, 'balls' => $balls]);
-    $drill->facilities()->attach(facilityId($facility ?? SgCategory::from($category)->facilityKeys()[0]));
-
-    return $drill;
-}
-
-/**
- * The golfer's Rounds, all on one Baseline, each with these Strokes Gained by SG Category.
- *
- * @param  array<string, string>  $sg  by SG Category value
- */
-function roundsWith(User $golfer, array $sg, int $count = 5, string $handicapIndex = '12.0'): void
-{
-    app(CurrentGolfer::class)->set($golfer);
-    $baseline = Baseline::first() ?? Baseline::factory()->create();
-    foreach (range(1, $count) as $daysAgo) {
-        Round::factory()->create([
-            'baseline_id' => $baseline->id,
-            'played_on' => now()->subDays($daysAgo)->toDateString(),
-            'handicap_index' => $handicapIndex,
-            ...collect($sg)->mapWithKeys(fn (string $value, string $category) => ["sg_{$category}" => $value])->all(),
-        ]);
-    }
-}
-
-/** A Practice Ground of the golfer's with these Facilities and every one of their features. */
-function groundWith(User $golfer, array $facilityKeys = ['range_bay', 'chipping_area', 'putting_green', 'practice_bunker']): PracticeGround
-{
-    app(CurrentGolfer::class)->set($golfer);
-    $ground = PracticeGround::create(['name' => 'Home club']);
-    $facilityIds = array_map(facilityId(...), $facilityKeys);
-    $ground->saveFacilities($facilityIds, Feature::whereIn('facility_id', $facilityIds)->pluck('id')->all());
-
-    return $ground;
-}
-
-/**
- * The setup an Unplanned Session is generated from.
- *
- * @param  array<string, mixed>  $overrides
- * @return array<string, mixed>
- */
-function setupFor(PracticeGround $ground, array $overrides = []): array
-{
-    return [
-        'practice_ground_id' => $ground->id,
-        'minutes' => 60,
-        'facility_ids' => $ground->facilities()->pluck('facilities.id')->all(),
-        'ball_cap' => null,
-        ...$overrides,
-    ];
-}
 
 /** A small Catalogue: two Games and a Drill in each SG Category, 10 balls each. */
 function smallCatalogue(): void
@@ -560,17 +478,17 @@ it('starts from the setup used last time, or the first time from the first Pract
     $golfer = golfer();
     smallCatalogue();
     $this->actingAs($golfer)->getJson('/api/unplanned-sessions/setup')->assertOk()->assertExactJson([
-        'practice_ground_id' => null, 'minutes' => 60, 'facility_ids' => [], 'ball_cap' => null,
+        'practice_ground_id' => null, 'minutes' => 60, 'facility_ids' => [], 'ball_cap' => null, 'in_progress_id' => null,
     ]);
 
     $ground = groundWith($golfer, ['range_bay', 'putting_green']);
     $this->getJson('/api/unplanned-sessions/setup')->assertExactJson([
-        'practice_ground_id' => $ground->id, 'minutes' => 60, 'facility_ids' => [facilityId('range_bay'), facilityId('putting_green')], 'ball_cap' => null,
+        'practice_ground_id' => $ground->id, 'minutes' => 60, 'facility_ids' => [facilityId('range_bay'), facilityId('putting_green')], 'ball_cap' => null, 'in_progress_id' => null,
     ]);
 
     $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50]))->assertCreated();
     $this->getJson('/api/unplanned-sessions/setup')->assertExactJson([
-        'practice_ground_id' => $ground->id, 'minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50,
+        'practice_ground_id' => $ground->id, 'minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50, 'in_progress_id' => null,
     ]);
 });
 

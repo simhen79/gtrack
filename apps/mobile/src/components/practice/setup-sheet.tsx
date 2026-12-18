@@ -14,7 +14,7 @@ import { SheetScrollView } from '@/components/sheet-scroll-view';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
-export type Setup = UnplannedSetupData & { practice_ground_id: string };
+export type Setup = Omit<UnplannedSetupData, 'in_progress_id'> & { practice_ground_id: string };
 
 const BALL_CAPS = [null, 30, 50, 75, 100];
 

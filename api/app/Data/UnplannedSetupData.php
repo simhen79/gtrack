@@ -2,6 +2,7 @@
 
 namespace App\Data;
 
+use App\Enums\PracticeSessionStatus;
 use App\Models\PracticeGround;
 use App\Models\PracticeSession;
 use Spatie\LaravelData\Data;
@@ -21,17 +22,20 @@ class UnplannedSetupData extends Data
         public int $minutes,
         public array $facility_ids,
         public ?int $ball_cap,
+        /** The Practice Session in progress, for the phone to resume. */
+        public ?string $in_progress_id,
     ) {}
 
     public static function current(): self
     {
+        $inProgress = PracticeSession::where('status', PracticeSessionStatus::InProgress)->value('id');
         $last = PracticeSession::with('practiceGround', 'facilities')->latest()->first();
         if ($last !== null && $last->practiceGround->archived_at === null) {
-            return new self($last->practice_ground_id, $last->minutes, $last->facilities->pluck('id')->all(), $last->ball_cap);
+            return new self($last->practice_ground_id, $last->minutes, $last->facilities->pluck('id')->all(), $last->ball_cap, $inProgress);
         }
 
         $ground = PracticeGround::with('facilities')->whereNull('archived_at')->orderBy('name')->first();
 
-        return new self($ground?->id, 60, $ground?->facilities->pluck('id')->all() ?? [], null);
+        return new self($ground?->id, 60, $ground?->facilities->pluck('id')->all() ?? [], null, $inProgress);
     }
 }

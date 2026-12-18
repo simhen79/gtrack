@@ -51,6 +51,7 @@ export default function Practice() {
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [opened, setOpened] = useState<SessionItemData | null>(null);
+  const [inProgress, setInProgress] = useState<string | null>(null);
 
   const generate = useCallback(
     async (next: Setup) => {
@@ -78,12 +79,24 @@ export default function Practice() {
         call<UnplannedSetupData>('/unplanned-sessions/setup'),
       ]);
       setGrounds(loaded);
+      // A Practice Session in progress is carried on, not replaced.
+      setInProgress(last.in_progress_id);
+      if (last.in_progress_id !== null) {
+        setSession(null);
+        setGenerating(false);
+        return;
+      }
       if (last.practice_ground_id === null) {
         setNoGround(true);
         setGenerating(false);
         return;
       }
-      const first = { ...last, practice_ground_id: last.practice_ground_id };
+      const first = {
+        practice_ground_id: last.practice_ground_id,
+        minutes: last.minutes,
+        facility_ids: last.facility_ids,
+        ball_cap: last.ball_cap,
+      };
       setNoGround(false);
       setSetup(first);
       await generate(first);
@@ -93,15 +106,16 @@ export default function Practice() {
     }
   }, [call, generate]);
 
-  // Generate once on first opening, and again on coming back after adding a Practice Ground.
-  // A failed first load waits for Try again rather than retrying on its own.
+  // Generate once on first opening, and again on coming back after adding a Practice Ground
+  // or from a Practice Session, which may have ended. A failed first load waits for Try again
+  // rather than retrying on its own.
   const loadedOnce = useRef(false);
   useFocusEffect(
     useCallback(() => {
-      if (loadedOnce.current && !noGround) return;
+      if (loadedOnce.current && !noGround && inProgress === null) return;
       loadedOnce.current = true;
       load();
-    }, [noGround, load]),
+    }, [noGround, inProgress, load]),
   );
 
   const retry = () => (setup ? generate(setup) : load());
@@ -111,11 +125,12 @@ export default function Practice() {
     setStarting(true);
     setProblem(null);
     try {
-      setSession(
-        await call<PracticeSessionData>(`/practice-sessions/${session.id}/start`, {
-          method: 'POST',
-        }),
-      );
+      await call<PracticeSessionData>(`/practice-sessions/${session.id}/start`, {
+        method: 'POST',
+      });
+      setInProgress(session.id);
+      setSession(null);
+      router.push(`/live/${session.id}`);
     } catch (error) {
       setProblem(
         error instanceof Offline
@@ -165,7 +180,7 @@ export default function Practice() {
 
   const ground = grounds?.practice_grounds.find((other) => other.id === setup?.practice_ground_id);
   const facilities = grounds?.facilities ?? [];
-  const started = session !== null && session.status !== 'planned';
+  const started = inProgress !== null || (session !== null && session.status !== 'planned');
 
   // One card per Facility, in walking order; the warm-up sits with the first.
   const stations: { facilityId: string; name: string; items: SessionItemData[] }[] = [];
@@ -196,7 +211,7 @@ export default function Practice() {
           </Button>
         </View>
 
-        {setup && (
+        {setup && !inProgress && (
           <Pressable
             onPress={() => setDraft(setup)}
             disabled={started}
@@ -250,13 +265,18 @@ export default function Practice() {
           </View>
         )}
 
-        {started && (
+        {inProgress && (
           <Card>
-            <Card.Body className="gap-1">
-              <Card.Title>Practice Session started</Card.Title>
+            <Card.Body className="gap-3">
+              <Card.Title>Practice Session in progress</Card.Title>
               <Card.Description>
-                Each Game’s Level, targets and wording are now fixed for this Practice Session.
+                Carry on where you left it, or end it there to start another.
               </Card.Description>
+              <Button onPress={() => router.push(`/live/${inProgress}`)}>
+                <Button.Label style={{ fontFamily: fonts.extraBold }}>
+                  Carry on with Practice Session
+                </Button.Label>
+              </Button>
             </Card.Body>
           </Card>
         )}

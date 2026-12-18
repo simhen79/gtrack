@@ -8,6 +8,7 @@ use App\Models\Concerns\BelongsToGolfer;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One entry in a Practice Session's order: the warm-up, a Drill or a Game. A Game's Level,
@@ -76,5 +77,15 @@ class SessionItem extends Model
     public function variation(): BelongsTo
     {
         return $this->belongsTo(Variation::class);
+    }
+
+    /**
+     * The final score, once the Game is finished.
+     *
+     * @return HasOne<Score, $this>
+     */
+    public function score(): HasOne
+    {
+        return $this->hasOne(Score::class);
     }
 }
