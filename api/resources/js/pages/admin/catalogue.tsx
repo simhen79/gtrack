@@ -5,6 +5,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useRef, useState, type ReactNode } from 'react';
 import { AdminTabs } from '../../components/admin-tabs';
 import { ConfirmDialog, ConfirmName } from '../../components/confirm-dialog';
+import { HandicapScores, splitHandicapScores } from '../../components/handicap-scores';
 import { SgCategoryBadge, sgCategoryKey } from '../../components/sg-category';
 import type { ShellProps } from '../../layouts/app-shell';
 import { useMediaQuery } from '../../lib/media';
@@ -358,6 +359,7 @@ function Detail({ item, facilities, distanceGroups }: { item: Item; facilities: 
         facility.features.filter((feature) => shape.feature_ids.includes(feature.id)).map((feature) => `${feature.name} (${facility.name.toLowerCase()})`),
     );
     const groupLabels = distanceGroups.filter((group) => shape.distance_group_ids.includes(group.id)).map((group) => group.label);
+    const { levels: handicapScores, rest: source } = splitHandicapScores(shape.source_concept);
 
     return (
         <div className="flex flex-col gap-5">
@@ -383,6 +385,8 @@ function Detail({ item, facilities, distanceGroups }: { item: Item; facilities: 
                     </Alert.Content>
                 </Alert>
             )}
+
+            {item.kind === 'Game' && handicapScores.length > 0 && <HandicapScores levels={handicapScores} better={item.game.score_better} />}
 
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
                 <Tile label="Facilities">{facilityNames.join(', ') || 'None'}</Tile>
@@ -411,9 +415,9 @@ function Detail({ item, facilities, distanceGroups }: { item: Item; facilities: 
             ) : (
                 <Text label="Setup">{item.drill.setup}</Text>
             )}
-            {(shape.source_concept || shape.source_url) && (
+            {(source || shape.source_url) && (
                 <Text label="Source">
-                    {shape.source_concept}{' '}
+                    {source}{' '}
                     {shape.source_url && (
                         <Link href={shape.source_url} target="_blank" rel="noreferrer">
                             {shape.source_url}
