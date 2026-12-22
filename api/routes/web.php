@@ -30,6 +30,10 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');
     Route::post('/practice-grounds/{practice_ground}/archive', [PracticeGroundsController::class, 'archive'])->name('practice-grounds.archive');
     Route::post('/practice-grounds/{practice_ground}/restore', [PracticeGroundsController::class, 'restore'])->name('practice-grounds.restore');
+    // PROTOTYPE (#34), local only: past Practice Sessions variants, kept on the prototype/34-session-history branch.
+    if (app()->isLocal()) {
+        Route::inertia('/practice-sessions', 'prototype/practice-sessions');
+    }
 });
 
 Route::middleware('auth')->group(function () {
