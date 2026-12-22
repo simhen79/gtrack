@@ -1,5 +1,6 @@
 <?php
 
+use App\Data\InProgressSessionData;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\CatalogueController;
 use App\Http\Controllers\Admin\CoursesController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\CourseSearchController;
 use App\Http\Controllers\FallbackHandicapController;
 use App\Http\Controllers\PracticeGroundsController;
+use App\Http\Controllers\PracticeSessionsController;
 use App\Http\Controllers\RoundsController;
 use App\Http\Controllers\TrendsController;
 use Illuminate\Http\Request;
@@ -20,7 +22,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::middleware(['auth', 'golfer.settings'])->group(function () {
-    Route::inertia('/', 'home');
+    Route::get('/', fn () => Inertia::render('home', ['in_progress' => InProgressSessionData::current()]));
     Route::get('/settings', fn (Request $request) => Inertia::render('settings/index', ['googleLinked' => $request->user()->google_id !== null]))->name('settings');
     Route::get('/settings/google', [GoogleController::class, 'link']);
     Route::get('/settings/google/callback', [GoogleController::class, 'linkCallback']);
@@ -30,6 +32,8 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');
     Route::post('/practice-grounds/{practice_ground}/archive', [PracticeGroundsController::class, 'archive'])->name('practice-grounds.archive');
     Route::post('/practice-grounds/{practice_ground}/restore', [PracticeGroundsController::class, 'restore'])->name('practice-grounds.restore');
+    Route::get('/practice-sessions/{practice_session}', [PracticeSessionsController::class, 'show'])->name('practice-sessions.show');
+    Route::post('/practice-sessions/{practice_session}/abandon', [PracticeSessionsController::class, 'abandon'])->name('practice-sessions.abandon');
 });
 
 Route::middleware('auth')->group(function () {

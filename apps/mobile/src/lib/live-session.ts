@@ -172,10 +172,6 @@ export function next(state: LiveSession, now: Date): LiveSession {
 /** Ends early: finished Games keep their scores, and an unfinished one counts as played. */
 export const end = (state: LiveSession): LiveSession => ({ ...state, status: 'abandoned' });
 
-/** Finished Games, whose scores the server keeps. */
-export const scored = (state: LiveSession) =>
-  state.progress.filter((progress) => progress.score !== null).length;
-
 /** The whole state as the server takes it, keyed by Session Item: the same twice changes nothing. */
 export function snapshot(state: LiveSession) {
   return {

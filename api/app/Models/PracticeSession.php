@@ -21,7 +21,9 @@ class PracticeSession extends Model
         'items.facility', 'items.score', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
     ];
 
-    protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at'];
+    protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision'];
+
+    protected $attributes = ['snapshot_revision' => 0];
 
     protected function casts(): array
     {

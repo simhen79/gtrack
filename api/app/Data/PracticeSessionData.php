@@ -21,6 +21,7 @@ class PracticeSessionData extends Data
      * @param  list<SessionSkipData>  $skips
      * @param  list<SessionFocusData>  $focuses  only the SG Categories that had one
      * @param  list<SessionItemData>  $items
+     * @param  int  $snapshot_revision  the phone's latest upload: an older one is ignored
      */
     public function __construct(
         public string $id,
@@ -35,6 +36,7 @@ class PracticeSessionData extends Data
         public array $skips,
         public array $focuses,
         public array $items,
+        public int $snapshot_revision,
     ) {}
 
     public static function fromSession(PracticeSession $session): self
@@ -57,6 +59,7 @@ class PracticeSessionData extends Data
             $session->items->map(fn (SessionItem $item) => SessionItemData::fromItem(
                 $item, $session->status, $levels, $session->focuses->firstWhere('sg_category', $item->sg_category),
             ))->all(),
+            $session->snapshot_revision,
         );
     }
 }

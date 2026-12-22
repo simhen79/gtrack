@@ -21,7 +21,7 @@ export const connectionExplanation = (connection: Connection) =>
   connection.kind === 'online'
     ? 'Everything you’ve scored is uploaded.'
     : connection.kind === 'offline'
-      ? `${scores(connection.saved)} saved on this phone, waiting to upload. Keep playing: they upload with your next score, or try again now.`
+      ? `${scores(connection.saved)} saved on this phone, waiting to upload. Keep playing: they upload when you’re back online, or try again now.`
       : 'Uploading what you’ve scored. Keep playing.';
 
 /** Outline, mark and colour for each state, so the chip reads without colour too. */

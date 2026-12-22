@@ -425,3 +425,44 @@ function setupFor(PracticeGround $ground, array $overrides = []): array
         ...$overrides,
     ];
 }
+
+/**
+ * A started Practice Session at the range bay: the warm-up, Flag A (Approach, a counter Game)
+ * and Fairway A (Off the Tee, a pad Game scoring 0 to 3 a ball). Returns its id, the golfer
+ * signed in.
+ */
+function startedSession(User $golfer): string
+{
+    catalogueGame('Flag A', 'approach');
+    catalogueGame('Fairway A', 'off_the_tee', ['score_entry' => 'pad'])
+        ->padValues()->createMany([['position' => 0, 'value' => 0], ['position' => 1, 'value' => 1], ['position' => 2, 'value' => 2], ['position' => 3, 'value' => 3]]);
+    roundsWith($golfer, ['approach' => '-2.00', 'off_the_tee' => '-1.00', 'short_game' => '-0.50', 'putting' => '0.50']);
+    $ground = groundWith($golfer, ['range_bay']);
+    test()->actingAs($golfer);
+    $id = test()->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->json('id');
+    test()->postJson("/api/practice-sessions/{$id}/start")->assertOk();
+
+    return $id;
+}
+
+/** The Session Item called this in the Practice Session, as the phone reads it. */
+function liveItem(string $sessionId, string $name): array
+{
+    return collect(test()->getJson("/api/practice-sessions/{$sessionId}")->json('items'))->firstWhere('name', $name);
+}
+
+/**
+ * What the phone uploads for one Session Item.
+ *
+ * @return array<string, mixed>
+ */
+function itemUpload(array $item, ?int $score = null, ?int $setbacks = null, string $startedAt = '2026-12-17T09:05:00+02:00', ?string $playedAt = '2026-12-17T09:12:00+02:00'): array
+{
+    return [
+        'id' => $item['id'],
+        'started_at' => $startedAt,
+        'score' => $score,
+        'setbacks' => $setbacks,
+        'played_at' => $score === null ? null : $playedAt,
+    ];
+}
