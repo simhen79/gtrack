@@ -101,7 +101,7 @@ export function PracticeDashboard({ dashboard, timedGames }: { dashboard: Practi
 
 function Tile({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <section className="flex h-[132px] flex-col gap-2 rounded-[24px] bg-surface p-5">
+        <section className="flex min-h-[132px] flex-col gap-2 rounded-[24px] bg-surface p-5">
             <h2 className="text-[13px] font-bold text-muted">{title}</h2>
             {children}
         </section>

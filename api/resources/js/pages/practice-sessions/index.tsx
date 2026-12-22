@@ -203,8 +203,7 @@ function Detail({ session, timedGames }: { session: PracticeSessionData; timedGa
                     <Table.Content aria-label="Session Items">
                         <Table.Header>
                             <Table.Column isRowHeader>Session Item</Table.Column>
-                            <Table.Column>Level</Table.Column>
-                            <Table.Column>Version</Table.Column>
+                            <Table.Column className="whitespace-nowrap">Level and version</Table.Column>
                             <Table.Column className="text-right">Score</Table.Column>
                             <Table.Column className="w-24">
                                 <span className="sr-only">Correct or delete</span>
@@ -221,7 +220,7 @@ function Detail({ session, timedGames }: { session: PracticeSessionData; timedGa
                                         ) : (
                                             <span className="flex items-center gap-3">
                                                 <SgCategoryBadge category={sgCategoryKey(item.sg_category)} />
-                                                <span>
+                                                <span className="min-w-28">
                                                     <span className="block font-bold">{item.name}</span>
                                                     <span className="text-[13px] text-muted">
                                                         {item.kind === 'drill' ? 'Drill' : (item.variation ?? 'No Variation')} · {item.facility_name}
@@ -230,13 +229,15 @@ function Detail({ session, timedGames }: { session: PracticeSessionData; timedGa
                                             </span>
                                         )}
                                     </Table.Cell>
-                                    <Table.Cell>{item.level !== null ? <LevelMeter level={item.level} /> : <span className="text-muted">—</span>}</Table.Cell>
                                     <Table.Cell>
-                                        {item.version !== null && (
-                                            <Chip size="sm" variant="secondary" className="tabular-nums">
-                                                v{item.version}
-                                            </Chip>
-                                        )}
+                                        <span className="flex items-center gap-2">
+                                            {item.level !== null ? <LevelMeter level={item.level} stacked /> : <span className="text-muted">—</span>}
+                                            {item.version !== null && (
+                                                <Chip size="sm" variant="secondary" className="tabular-nums">
+                                                    v{item.version}
+                                                </Chip>
+                                            )}
+                                        </span>
                                     </Table.Cell>
                                     <Table.Cell className="text-right">{item.kind === 'game' && <Score item={item} />}</Table.Cell>
                                     <Table.Cell>
@@ -345,7 +346,7 @@ function Score({ item }: { item: SessionItemData }) {
     }
     const moved = verdict(item);
     return (
-        <span className="inline-flex items-baseline gap-2 whitespace-nowrap">
+        <span className="inline-flex flex-col items-end whitespace-nowrap">
             <b className="text-[18px] font-extrabold tabular-nums">{formatScore(item)}</b>
             {item.score_entry === 'timer' && item.setbacks !== null && <span className="text-[13px] text-muted">{item.setbacks} back</span>}
             {moved === 'up' && <span className="text-[12px] font-bold text-success">≥ up</span>}
