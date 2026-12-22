@@ -26,7 +26,7 @@ function ScoreForm({ session, item, onClose }: { session: PracticeSessionData; i
     const [setbacks, setSetbacks] = useState(item.setbacks === null ? '' : String(item.setbacks));
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
-    const score = timed ? parseClock(value) : /^\d+$/.test(value.trim()) ? Number(value) : null;
+    const score = timed ? parseClock(value) : /^-?\d+$/.test(value.trim()) ? Number(value) : null;
     const date = new Date(`${session.date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
     const save = () =>
@@ -60,7 +60,7 @@ function ScoreForm({ session, item, onClose }: { session: PracticeSessionData; i
                 </p>
                 <TextField value={value} onChange={setValue} isInvalid={'score' in errors} autoFocus>
                     <Label>{timed ? 'Time (mm:ss)' : item.balls ? `Score (of ${item.balls} balls)` : 'Score'}</Label>
-                    <Input inputMode={timed ? 'text' : 'numeric'} className="text-[20px] font-extrabold tabular-nums" />
+                    <Input inputMode={timed || item.score_entry === 'pad' ? 'text' : 'numeric'} className="text-[20px] font-extrabold tabular-nums" />
                     <FieldError>{errors.score}</FieldError>
                 </TextField>
                 {timed && (

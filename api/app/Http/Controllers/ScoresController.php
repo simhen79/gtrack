@@ -22,13 +22,17 @@ class ScoresController extends Controller
         self::refuseUnlessOver($practiceSession);
         $score = self::scoreOf($item);
         $timed = $item->gameVersion->score_entry === ScoreEntry::Timer;
+        [$min, $max] = self::range($item);
         $validated = $request->validate([
-            'score' => ['required', 'integer', 'min:0'],
+            'score' => ['required', 'integer', "min:{$min}", ...($max === null ? [] : ["max:{$max}"])],
             'setbacks' => ['nullable', 'integer', 'min:0', function (string $attribute, mixed $value, \Closure $fail) use ($timed) {
                 if (! $timed) {
                     $fail('Only a timed Game has setbacks.');
                 }
             }],
+        ], [
+            'score.min' => self::rangeMessage($item, $min, $max),
+            'score.max' => self::rangeMessage($item, $min, $max),
         ]);
         $score->update(['score' => $validated['score'], 'setbacks' => $timed ? ($validated['setbacks'] ?? null) : null]);
         $this->toast('Score saved', $item->gameVersion->name);
@@ -49,6 +53,31 @@ class ScoresController extends Controller
     private static function refuseUnlessOver(PracticeSession $session): void
     {
         $session->isOver() || throw ValidationException::withMessages(['score' => 'This Practice Session is still in progress on the phone. Scores lock until it ends.']);
+    }
+
+    /**
+     * What the Game can score: a counter one hit a ball, a pad its lowest to highest value a
+     * ball (its lowest may be below 0), and a timer any number of seconds.
+     *
+     * @return array{int, ?int}
+     */
+    private static function range(SessionItem $item): array
+    {
+        $version = $item->gameVersion;
+        $balls = $item->balls ?? $version->balls;
+        if ($version->score_entry === ScoreEntry::Timer || $balls === null) {
+            return [0, null];
+        }
+        if ($version->score_entry === ScoreEntry::Pad) {
+            return [min(0, $version->padValues->min('value')) * $balls, $version->padValues->max('value') * $balls];
+        }
+
+        return [0, $balls];
+    }
+
+    private static function rangeMessage(SessionItem $item, int $min, ?int $max): string
+    {
+        return $max === null ? "{$item->gameVersion->name} scores {$min} or more." : "{$item->gameVersion->name} scores {$min} to {$max}.";
     }
 
     private static function scoreOf(SessionItem $item): Score

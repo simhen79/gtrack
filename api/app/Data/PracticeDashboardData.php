@@ -67,7 +67,8 @@ class PracticeDashboardData extends Data
     }
 
     /**
-     * Each Game's first and latest Level, from the Level each Session Item was played at.
+     * Each Game version's first and latest Level, from the Level each Session Item was played at.
+     * A new version starts its own Level, so moves never span versions.
      *
      * @param  Collection<int, PracticeSession>  $sessions  oldest first
      * @return Collection<int, LevelMoveData>
@@ -76,7 +77,7 @@ class PracticeDashboardData extends Data
     {
         return $sessions->flatMap(fn (PracticeSession $session) => $session->items)
             ->filter(fn (SessionItem $item) => $item->kind === SessionItemKind::Game && $item->level !== null && $item->started_at !== null)
-            ->groupBy('game_id')
+            ->groupBy('game_version_id')
             ->map(fn (Collection $items) => new LevelMoveData($items->last()->gameVersion->name, $items->first()->level, $items->last()->level))
             ->filter(fn (LevelMoveData $move) => $move->from !== $move->to)
             ->sortByDesc(fn (LevelMoveData $move) => abs($move->to - $move->from))

@@ -2,6 +2,7 @@ import { SG_CATEGORIES } from '@gtrack/design';
 import type { PracticeDashboardData, SgCategory, TimedGameHistoryData } from '@gtrack/types';
 import type { ReactNode } from 'react';
 import { clock } from '../lib/clock';
+import { LevelChangeChip } from './level-meter';
 import type { SgCategoryKey } from './sg-category';
 
 /** Literal so Tailwind generates them. */
@@ -68,9 +69,9 @@ export function PracticeDashboard({ dashboard, timedGames }: { dashboard: Practi
                     {dashboard.level_moves.slice(0, 2).map(({ name, from, to }) => (
                         <li key={name} className="flex justify-between gap-2">
                             <span className="truncate">{name}</span>
-                            <b className={`whitespace-nowrap tabular-nums ${to > from ? 'text-success' : 'text-danger'}`}>
+                            <LevelChangeChip up={to > from}>
                                 {from} → {to}
-                            </b>
+                            </LevelChangeChip>
                         </li>
                     ))}
                     {dashboard.level_moves.length === 0 && <li className="text-muted">No Level has moved yet.</li>}

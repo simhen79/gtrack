@@ -152,6 +152,25 @@ it('refuses a score that isn\'t a whole number of zero or more, setbacks on a Ga
     expect(liveItem($id, 'Flag A')['score'])->toBe(7);
 });
 
+it('keeps a corrected score within what its Game can score: up to one hit a ball on a counter, and the pad\'s lowest to highest value a ball on a pad', function () {
+    $golfer = golfer();
+    $id = completedSession($golfer);
+    GameVersion::where('name', 'Fairway A')->sole()->padValues()->create(['position' => 4, 'value' => -2]);
+    $flag = liveItem($id, 'Flag A');
+    $fairway = liveItem($id, 'Fairway A');
+    $flagUrl = "/practice-sessions/{$id}/items/{$flag['id']}/score";
+    $fairwayUrl = "/practice-sessions/{$id}/items/{$fairway['id']}/score";
+
+    $this->put($flagUrl, ['score' => $flag['balls'] + 1])->assertSessionHasErrors(['score' => "Flag A scores 0 to {$flag['balls']}."]);
+    $this->put($flagUrl, ['score' => $flag['balls']])->assertSessionHasNoErrors();
+    $this->put($fairwayUrl, ['score' => -2 * $fairway['balls'] - 1])->assertSessionHasErrors('score');
+    $this->put($fairwayUrl, ['score' => 3 * $fairway['balls'] + 1])->assertSessionHasErrors('score');
+    $this->put($fairwayUrl, ['score' => -2 * $fairway['balls']])->assertSessionHasNoErrors();
+
+    expect(liveItem($id, 'Flag A')['score'])->toBe($flag['balls'])
+        ->and(liveItem($id, 'Fairway A')['score'])->toBe(-2 * $fairway['balls']);
+});
+
 it('refuses to correct or delete a score while the Practice Session is in progress on the phone', function () {
     $id = startedSession(golfer());
     $flag = liveItem($id, 'Flag A');
@@ -315,4 +334,27 @@ it('sums up the golfer\'s practice: Practice Sessions in 30 days and a week at a
             ['name' => 'Flag A', 'from' => 2, 'to' => 4],
             ['name' => 'Fairway A', 'from' => 2, 'to' => 1],
         ]));
+});
+
+it('counts a Level move within one Game version, never from an older version to a newer one', function () {
+    $golfer = golfer();
+    $this->travelTo('2026-12-05 09:00');
+    $first = completedSession($golfer);
+    $this->travelTo('2026-12-18 09:00');
+    app(CurrentGolfer::class)->set($golfer);
+    $second = $this->postJson('/api/unplanned-sessions', setupFor(PracticeSession::find($first)->practiceGround, ['minutes' => 20]))->json('id');
+    $this->postJson("/api/practice-sessions/{$second}/start")->assertOk();
+    $this->putJson("/api/practice-sessions/{$second}/snapshot", ['revision' => 1, 'status' => 'abandoned', 'items' => [
+        itemUpload(liveItem($second, 'Flag A')), itemUpload(liveItem($second, 'Fairway A')),
+    ]])->assertOk();
+    app(CurrentGolfer::class)->set($golfer);
+    $v1 = GameVersion::where('name', 'Flag A')->sole();
+    $v2 = tap($v1->replicate(['published_game_id'])->fill(['version' => 2, 'status' => 'retired']))->save();
+    SessionItem::where('practice_session_id', $first)->where('game_version_id', $v1->id)->update(['level' => 4]);
+    SessionItem::where('practice_session_id', $second)->where('game_version_id', $v1->id)->update(['game_version_id' => $v2->id, 'level' => 2]);
+    SessionItem::where('practice_session_id', $second)->whereRelation('gameVersion', 'name', 'Fairway A')->update(['level' => 3]);
+
+    $this->get('/practice-sessions')->assertInertia(fn (Assert $page) => $page
+        ->where('dashboard.games_up', 1)
+        ->where('dashboard.level_moves', [['name' => 'Fairway A', 'from' => 2, 'to' => 3]]));
 });

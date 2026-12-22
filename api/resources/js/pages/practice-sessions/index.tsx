@@ -12,7 +12,7 @@ import { Head, Link as InertiaLink, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { ConfirmDialog, ConfirmName } from '../../components/confirm-dialog';
 import { CorrectScore } from '../../components/correct-score';
-import { LevelMeter } from '../../components/level-meter';
+import { LevelChangeChip, LevelMeter } from '../../components/level-meter';
 import { PracticeDashboard } from '../../components/practice-dashboard';
 import { SessionNote } from '../../components/session-note';
 import { SgCategoryBadge, sgCategoryKey } from '../../components/sg-category';
@@ -86,21 +86,18 @@ export default function PracticeSessions({ practice_sessions: sessions, practice
 
 PracticeSessions.layout = { title: 'Practice Sessions' } satisfies ShellProps;
 
-const STATUS: Record<Exclude<PracticeSessionStatus, 'planned'>, { label: string; color: 'success' | 'danger' | 'warning' }> = {
-    completed: { label: 'Completed', color: 'success' },
-    abandoned: { label: 'Ended early', color: 'danger' },
-    in_progress: { label: 'In progress', color: 'warning' },
+const STATUS: Record<Exclude<PracticeSessionStatus, 'planned'>, { label: string; dot: string }> = {
+    completed: { label: 'Completed', dot: 'bg-success' },
+    abandoned: { label: 'Ended early', dot: 'bg-danger' },
+    in_progress: { label: 'In progress', dot: 'bg-warning' },
 };
 
-/** On the selected row the soft colours vanish on segment, so the Chip takes the row's text colour. */
+/** A dot plus the words. On the selected row the Chip takes the row's text colour, since a soft fill vanishes on segment. */
 function StatusChip({ status, onSegment = false }: { status: PracticeSessionStatus; onSegment?: boolean }) {
     if (status === 'planned') return null;
-    return onSegment ? (
-        <Chip size="sm" className="bg-segment-foreground/15 text-segment-foreground">
-            {STATUS[status].label}
-        </Chip>
-    ) : (
-        <Chip size="sm" variant="soft" color={STATUS[status].color}>
+    return (
+        <Chip size="sm" variant={onSegment ? undefined : 'secondary'} className={onSegment ? 'bg-segment-foreground/15 text-segment-foreground' : undefined}>
+            <span aria-hidden className={`size-2 shrink-0 rounded-full ${STATUS[status].dot}`} />
             {STATUS[status].label}
         </Chip>
     );
@@ -187,11 +184,9 @@ function Detail({ session, timedGames }: { session: PracticeSessionData; timedGa
                 <Alert status="warning">
                     <Alert.Indicator />
                     <Alert.Content>
-                        <Alert.Title>In progress on your phone</Alert.Title>
-                        <Alert.Description>
-                            This Practice Session is still in progress on the phone. Scores lock until it ends, and the Session Note opens then. Scores show
-                            here as each Game is finished and your phone is online.
-                        </Alert.Description>
+                        <Alert.Title>
+                            This Practice Session is still in progress on the phone. Scores lock until it ends, and the Session Note opens then.
+                        </Alert.Title>
                     </Alert.Content>
                 </Alert>
             ) : (
@@ -349,8 +344,7 @@ function Score({ item }: { item: SessionItemData }) {
         <span className="inline-flex flex-col items-end whitespace-nowrap">
             <b className="text-[18px] font-extrabold tabular-nums">{formatScore(item)}</b>
             {item.score_entry === 'timer' && item.setbacks !== null && <span className="text-[13px] text-muted">{item.setbacks} back</span>}
-            {moved === 'up' && <span className="text-[12px] font-bold text-success">≥ up</span>}
-            {moved === 'down' && <span className="text-[12px] font-bold text-danger">≤ down</span>}
+            {moved !== null && <LevelChangeChip up={moved === 'up'}>{moved === 'up' ? '≥ up' : '≤ down'}</LevelChangeChip>}
         </span>
     );
 }
