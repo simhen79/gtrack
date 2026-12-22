@@ -43,7 +43,7 @@ class Starter
                 }
 
                 $levels = new Levels;
-                foreach ($session->items()->with('facility', 'gameVersion')->where('kind', SessionItemKind::Game)->get() as $item) {
+                foreach ($session->items()->with('facility', 'gameVersion', 'variation')->where('kind', SessionItemKind::Game)->get() as $item) {
                     $this->resolve($item, $levels);
                 }
                 $session->update(['status' => PracticeSessionStatus::InProgress, 'started_at' => now()]);
@@ -73,7 +73,7 @@ class Starter
             'level' => $row?->level,
             'up' => $row?->up,
             'down' => $row?->down,
-            'wording' => $levels->wording($version),
+            'wording' => $levels->wording($version, $item->variation),
         ])->save();
     }
 

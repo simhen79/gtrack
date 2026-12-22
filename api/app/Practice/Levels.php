@@ -7,6 +7,7 @@ use App\Models\GameVersion;
 use App\Models\Round;
 use App\Models\Setting;
 use App\Models\StartingLevel;
+use App\Models\Variation;
 
 /**
  * The Level a golfer plays a Game at: their current Proficiency, or the starting Level from
@@ -34,12 +35,13 @@ class Levels
         return $version->levels->firstWhere('level', $this->for($version));
     }
 
-    /** The rules with the Level's settings filled in. */
-    public function wording(GameVersion $version): string
+    /** The rules, or a Variation's wording of them, with the Level's settings filled in. */
+    public function wording(GameVersion $version, ?Variation $variation = null): string
     {
         $settings = $this->row($version)?->settingValues() ?? [];
+        $text = $variation !== null && $variation->game_version_id === $version->id ? $variation->wording : $version->rules;
 
-        return preg_replace_callback('/\{([A-Za-z]\w*)\}/', fn (array $match) => $settings[$match[1]] ?? $match[0], $version->rules);
+        return preg_replace_callback('/\{([A-Za-z]\w*)\}/', fn (array $match) => $settings[$match[1]] ?? $match[0], $text);
     }
 
     /** From the Handicap Index on the latest Round, falling back to the one in settings. */

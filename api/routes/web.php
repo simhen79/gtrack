@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\CoursesController;
 use App\Http\Controllers\Admin\DraftsController;
 use App\Http\Controllers\Admin\DrillsController;
 use App\Http\Controllers\Admin\GamesController;
+use App\Http\Controllers\Admin\LlmUsageController;
 use App\Http\Controllers\Admin\StartingLevelsController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Auth\EmailCodeController;
@@ -88,6 +89,11 @@ Route::middleware(['auth', 'golfer.settings', 'can:catalogue.write'])->prefix('a
 Route::middleware(['auth', 'golfer.settings', 'can:drafts.manage'])->prefix('admin')->name('admin.')->group(function () {
     Route::post('/drafts/{draft}/approve', [DraftsController::class, 'approve'])->name('drafts.approve');
     Route::delete('/drafts/{draft}', [DraftsController::class, 'destroy'])->name('drafts.destroy');
+});
+
+Route::middleware(['auth', 'golfer.settings', 'can:usage.read_all'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/llm-usage', [LlmUsageController::class, 'index'])->name('llm-usage');
+    Route::put('/llm-usage/{user}', [LlmUsageController::class, 'update'])->middleware('can:users.manage')->name('llm-usage.update');
 });
 
 Route::middleware(['auth', 'golfer.settings', 'can:courses.manage'])->prefix('admin')->name('admin.')->group(function () {

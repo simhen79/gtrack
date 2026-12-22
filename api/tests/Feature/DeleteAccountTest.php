@@ -4,6 +4,8 @@ use App\Auth\CurrentGolfer;
 use App\Models\Baseline;
 use App\Models\Facility;
 use App\Models\GameVersion;
+use App\Models\Generation;
+use App\Models\LlmCall;
 use App\Models\PracticeGround;
 use App\Models\PracticeSession;
 use App\Models\Round;
@@ -13,6 +15,7 @@ use App\Models\User;
 use App\Models\WeeklyPlan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 
@@ -56,8 +59,13 @@ function withGolferData(User $user): User
     $range = Facility::where('key', 'range_bay')->sole();
     $ground = PracticeGround::factory()->create();
     $ground->saveFacilities([$range->id], [$range->features->first()->id]);
+    $generation = Generation::create(['request_id' => (string) Str::uuid7(), 'status' => 'completed', 'input' => []]);
+    LlmCall::create([
+        'generation_id' => $generation->id, 'purpose' => 'pick_games', 'model' => 'claude-opus-5-5', 'uncached_input_tokens' => 1000,
+        'output_tokens' => 200, 'cache_read_tokens' => 0, 'cache_write_tokens' => 0, 'cost' => '0.008', 'month' => '2026-12',
+    ]);
     $plan = WeeklyPlan::create(['starts_on' => '2026-12-14', 'ends_on' => '2026-12-20', 'targets' => ['off_the_tee' => 55]]);
-    $session = PracticeSession::create(['practice_ground_id' => $ground->id, 'weekly_plan_id' => $plan->id, 'date' => '2026-12-14', 'minutes' => 60, 'status' => 'in_progress', 'started_at' => now()]);
+    $session = PracticeSession::create(['practice_ground_id' => $ground->id, 'weekly_plan_id' => $plan->id, 'generation_id' => $generation->id, 'date' => '2026-12-14', 'minutes' => 60, 'status' => 'in_progress', 'started_at' => now()]);
     $session->facilities()->attach($range->id);
     $session->categories()->create(['position' => 0, 'sg_category' => 'off_the_tee', 'minutes' => 55]);
     $session->skips()->create(['sg_category' => 'putting', 'reason' => 'no putting green today']);

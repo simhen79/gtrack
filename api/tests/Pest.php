@@ -422,8 +422,29 @@ function setupFor(PracticeGround $ground, array $overrides = []): array
         'minutes' => 60,
         'facility_ids' => $ground->facilities()->pluck('facilities.id')->all(),
         'ball_cap' => null,
+        'request_id' => (string) Str::uuid7(),
         ...$overrides,
     ];
+}
+
+/**
+ * Asks for an Unplanned Session as the phone does, and returns the Practice Session the
+ * Generation made, as the phone reads it once the Generation is done. The queue runs
+ * synchronously in tests, so it's done by the time the request returns. A refused request
+ * comes back as it is.
+ *
+ * @param  TestCase|object  $test  the test, or a proxy to it such as actingAs() returns
+ * @param  array<string, mixed>  $setup
+ */
+function generateSession(object $test, array $setup): TestResponse
+{
+    $response = $test->postJson('/api/unplanned-sessions', $setup);
+    if (! $response->isSuccessful()) {
+        return $response;
+    }
+    expect($response->json('status'))->toBe('completed');
+
+    return $test->getJson('/api/practice-sessions/'.$response->json('practice_session_id'))->assertOk();
 }
 
 /**
@@ -439,7 +460,7 @@ function startedSession(User $golfer): string
     roundsWith($golfer, ['approach' => '-2.00', 'off_the_tee' => '-1.00', 'short_game' => '-0.50', 'putting' => '0.50']);
     $ground = groundWith($golfer, ['range_bay']);
     test()->actingAs($golfer);
-    $id = test()->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->json('id');
+    $id = generateSession(test(), setupFor($ground, ['minutes' => 20]))->json('id');
     test()->postJson("/api/practice-sessions/{$id}/start")->assertOk();
 
     return $id;

@@ -30,9 +30,8 @@ it('gives the weakest SG Category two-thirds of the time after the warm-up and t
     roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
     $ground = groundWith($golfer);
 
-    $this->actingAs($golfer)
-        ->postJson('/api/unplanned-sessions', setupFor($ground))
-        ->assertCreated()
+    generateSession($this->actingAs($golfer), setupFor($ground))
+        ->assertOk()
         ->assertJsonPath('status', 'planned')
         ->assertJsonPath('minutes', 60)
         // 60 minutes less the 5-minute warm-up leaves 55: two-thirds is 36.7, so 35 for Putting, 20 for Approach.
@@ -48,9 +47,8 @@ it('treats the SG Categories equally with no Rounds, sharing the time evenly', f
     smallCatalogue();
     $ground = groundWith($golfer);
 
-    $this->actingAs($golfer)
-        ->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 45]))
-        ->assertCreated()
+    generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 45]))
+        ->assertOk()
         ->assertJsonPath('categories', [
             ['sg_category' => 'off_the_tee', 'minutes' => 20],
             ['sg_category' => 'approach', 'minutes' => 20],
@@ -63,9 +61,8 @@ it('shares an uneven time in 5-minute steps with no Rounds, the first SG Categor
     $ground = groundWith($golfer);
 
     // 55 minutes after the warm-up don't halve into 5-minute steps.
-    $this->actingAs($golfer)
-        ->postJson('/api/unplanned-sessions', setupFor($ground))
-        ->assertCreated()
+    generateSession($this->actingAs($golfer), setupFor($ground))
+        ->assertOk()
         ->assertJsonPath('categories', [
             ['sg_category' => 'off_the_tee', 'minutes' => 30],
             ['sg_category' => 'approach', 'minutes' => 25],
@@ -77,8 +74,7 @@ it('refuses minutes that aren\'t a multiple of 5', function () {
     smallCatalogue();
     $ground = groundWith($golfer);
 
-    $this->actingAs($golfer)
-        ->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 62]))
+    generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 62]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors('minutes');
 });
@@ -89,9 +85,8 @@ it('moves the share of an SG Category with no Facility today to the next-weakest
     roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
     $ground = groundWith($golfer);
 
-    $this->actingAs($golfer)
-        ->postJson('/api/unplanned-sessions', setupFor($ground, ['facility_ids' => [facilityId('range_bay')]]))
-        ->assertCreated()
+    generateSession($this->actingAs($golfer), setupFor($ground, ['facility_ids' => [facilityId('range_bay')]]))
+        ->assertOk()
         ->assertJsonPath('categories', [
             ['sg_category' => 'approach', 'minutes' => 35],
             ['sg_category' => 'off_the_tee', 'minutes' => 20],
@@ -132,7 +127,7 @@ it('fills each SG Category\'s block with about one-third Drill then two-thirds G
     $golfer = golfer();
     $ground = timedCatalogue($golfer);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 50]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 50]))->assertOk();
 
     // 45 minutes after the warm-up: 30 for Putting, 15 for Approach.
     expect($response->json('categories'))->toBe([
@@ -154,7 +149,7 @@ it('skips the Drill in a very short block', function () {
     $golfer = golfer();
     $ground = timedCatalogue($golfer);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 35]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 35]))->assertOk();
 
     // 30 minutes after the warm-up: Approach's 10 is too short for a Drill.
     expect($response->json('categories.1'))->toBe(['sg_category' => 'approach', 'minutes' => 10]);
@@ -179,8 +174,8 @@ it('limits only the range bay\'s time by a range ball cap', function () {
         ])
         ->assertJsonPath('range_bay_minutes', 20);
 
-    $response = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['ball_cap' => 30]))
-        ->assertCreated()
+    $response = generateSession($this, setupFor($ground, ['ball_cap' => 30]))
+        ->assertOk()
         ->assertJsonPath('ball_cap', 30)
         ->assertJsonPath('categories', [
             ['sg_category' => 'approach', 'minutes' => 20],
@@ -214,7 +209,7 @@ it('orders a warm-up first, then Session Items grouped by Facility from the weak
     roundsWith($golfer, ['short_game' => '-2.00', 'approach' => '-1.00', 'putting' => '-0.50', 'off_the_tee' => '0.50']);
     $ground = groundWith($golfer);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground))->assertOk();
 
     expect(collect($response->json('items'))->map(fn (array $item) => [$item['name'], $item['facility_name'], $item['sg_category']])->all())->toBe([
         ['Warm-up', 'Chipping area', null],
@@ -260,7 +255,7 @@ it('picks the least recently played eligible Game, avoiding the previous Practic
     playedSession($golfer, $ground, 1, [$a], notReached: [$b]);
 
     // 15 minutes after the warm-up: Approach's 10 fits one 7-minute Game.
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect(collect($response->json('items'))->where('sg_category', 'approach')->pluck('name')->all())->toBe(['Flag D']);
 });
@@ -274,7 +269,7 @@ it('picks from the previous Practice Session\'s Games when nothing else fits, bu
     playedSession($golfer, $ground, 1, [$flag]);
 
     // Approach has 37 minutes, room for five of its one 7-minute Game.
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground))->assertOk();
 
     expect(collect($response->json('items'))->where('sg_category', 'approach')->pluck('name')->all())->toBe(['Flag A']);
 });
@@ -289,7 +284,7 @@ it('swaps a Session Item for another in the same SG Category, least recently pla
     $this->actingAs($golfer);
 
     // 55 minutes leave Approach 15: two 7-minute Games, the 10-minute Drill being more than a third.
-    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 55]))->assertCreated()->json();
+    $session = generateSession($this, setupFor($ground, ['minutes' => 55]))->assertOk()->json();
     $item = collect($session['items'])->firstWhere('name', 'Flag Game Four');
 
     $alternatives = $this->getJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}/alternatives")->assertOk();
@@ -309,7 +304,7 @@ it('swaps a Session Item for another in the same SG Category, least recently pla
 
     // New Session Items, avoiding the Games they replace where others fit. Practice Sessions
     // aren't deletable, so it's the same Unplanned Session.
-    $regenerated = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 55]))->assertCreated();
+    $regenerated = generateSession($this, setupFor($ground, ['minutes' => 55]))->assertOk();
     expect($regenerated->json('id'))->toBe($session['id'])
         ->and(collect($regenerated->json('items'))->where('kind', 'game')->where('sg_category', 'approach')->pluck('name')->all())
         ->toBe(['Flag Game Four', 'Flag Game Two'])
@@ -327,7 +322,7 @@ it('swaps a Session Item only for one that fits its time', function () {
     $ground = groundWith($golfer);
     $this->actingAs($golfer);
 
-    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated()->json();
+    $session = generateSession($this, setupFor($ground))->assertOk()->json();
     $item = collect($session['items'])->where('sg_category', 'approach')->firstWhere('kind', 'game');
 
     $alternatives = $this->getJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}/alternatives")->assertOk();
@@ -352,7 +347,7 @@ it('starts a never-played Game at the Level for the Handicap Index on the latest
     roundsWith($golfer, ['approach' => '-2.00', 'off_the_tee' => '-1.00', 'short_game' => '-0.50', 'putting' => '0.50'], handicapIndex: '12.0');
     $ground = groundWith($golfer, ['range_bay']);
     $this->actingAs($golfer);
-    $id = $this->postJson('/api/unplanned-sessions', setupFor($ground))->json('id');
+    $id = generateSession($this, setupFor($ground))->json('id');
 
     $this->postJson("/api/practice-sessions/{$id}/start")->assertOk()->assertJsonPath('status', 'in_progress');
 
@@ -376,7 +371,7 @@ it('resolves every Session Item when the Practice Session starts: the latest ver
     $ground = groundWith($golfer, ['range_bay']);
     $this->actingAs($golfer);
     // 15 minutes after the warm-up: one Game for Approach and one for Off the Tee.
-    $id = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->json('id');
+    $id = generateSession($this, setupFor($ground, ['minutes' => 20]))->json('id');
 
     $v2 = nextVersion($flag, ['rules' => 'Play Flag A v2. Land within {zone} m.']);
     $fairway->update(['status' => 'retired', 'retired_at' => now()]);
@@ -405,7 +400,7 @@ it('changes nothing when starting fails part-way', function () {
     roundsWith($golfer, ['approach' => '-2.00', 'off_the_tee' => '-1.00', 'short_game' => '-0.50', 'putting' => '0.50']);
     $ground = groundWith($golfer, ['range_bay']);
     $this->actingAs($golfer);
-    $id = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->json('id');
+    $id = generateSession($this, setupFor($ground, ['minutes' => 20]))->json('id');
     nextVersion($flag);
     // Retired with nothing else for Off the Tee to take its place.
     $fairway->update(['status' => 'retired', 'retired_at' => now()]);
@@ -425,9 +420,9 @@ it('refuses to start a Practice Session while another is in progress', function 
     smallCatalogue();
     $ground = groundWith($golfer);
     $this->actingAs($golfer);
-    $first = $this->postJson('/api/unplanned-sessions', setupFor($ground))->json('id');
+    $first = generateSession($this, setupFor($ground))->json('id');
     $this->postJson("/api/practice-sessions/{$first}/start")->assertOk();
-    $second = $this->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated()->json('id');
+    $second = generateSession($this, setupFor($ground))->assertOk()->json('id');
 
     $this->postJson("/api/practice-sessions/{$second}/start")
         ->assertUnprocessable()
@@ -465,8 +460,7 @@ it('refuses another golfer\'s Practice Ground as it does one that doesn\'t exist
     $golfer = golfer();
 
     foreach ([$other->id, (string) Str::uuid7()] as $groundId) {
-        $this->actingAs($golfer)
-            ->postJson('/api/unplanned-sessions', [...setupFor($other), 'practice_ground_id' => $groundId])
+        generateSession($this->actingAs($golfer), [...setupFor($other), 'practice_ground_id' => $groundId])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['practice_ground_id' => 'Pick one of your Practice Grounds.']);
         $this->getJson('/api/unplanned-sessions/split?'.http_build_query([...setupFor($other), 'practice_ground_id' => $groundId]))
@@ -486,7 +480,7 @@ it('starts from the setup used last time, or the first time from the first Pract
         'practice_ground_id' => $ground->id, 'minutes' => 60, 'facility_ids' => [facilityId('range_bay'), facilityId('putting_green')], 'ball_cap' => null, 'in_progress_id' => null,
     ]);
 
-    $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50]))->assertCreated();
+    generateSession($this, setupFor($ground, ['minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50]))->assertOk();
     $this->getJson('/api/unplanned-sessions/setup')->assertExactJson([
         'practice_ground_id' => $ground->id, 'minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50, 'in_progress_id' => null,
     ]);
@@ -496,10 +490,9 @@ it('refuses a setup with no Facilities, or one the Practice Ground lacks', funct
     $golfer = golfer();
     $ground = groundWith($golfer, ['putting_green']);
 
-    $this->actingAs($golfer)
-        ->postJson('/api/unplanned-sessions', setupFor($ground, ['facility_ids' => []]))
+    generateSession($this->actingAs($golfer), setupFor($ground, ['facility_ids' => []]))
         ->assertJsonValidationErrors(['facility_ids' => 'Pick at least one Facility on hand today.']);
-    $this->postJson('/api/unplanned-sessions', setupFor($ground, ['facility_ids' => [facilityId('range_bay')]]))
+    generateSession($this, setupFor($ground, ['facility_ids' => [facilityId('range_bay')]]))
         ->assertJsonValidationErrors(['facility_ids' => 'Pick only Facilities this Practice Ground has.']);
 });
 
@@ -508,8 +501,7 @@ it('refuses to generate an Unplanned Session when no Game in the Catalogue fits 
     catalogueGame('Putt A', 'putting');
     $ground = groundWith($golfer, ['range_bay', 'putting_green']);
 
-    $this->actingAs($golfer)
-        ->postJson('/api/unplanned-sessions', setupFor($ground, ['facility_ids' => [facilityId('range_bay')]]))
+    generateSession($this->actingAs($golfer), setupFor($ground, ['facility_ids' => [facilityId('range_bay')]]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['facility_ids' => 'No Game in the Catalogue fits today’s Facilities.']);
     $this->getJson('/api/unplanned-sessions/setup')->assertJsonPath('facility_ids', [facilityId('range_bay'), facilityId('putting_green')]);
@@ -566,7 +558,7 @@ it('works out the Approach distance Focus as the group lowest per 18 and prefers
     $ground = groundWith($golfer, ['range_bay']);
 
     // 15 minutes after the warm-up: one 7-minute Game for Approach.
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses'))->toBe([
         ['sg_category' => 'approach', 'distance_group_id' => distanceGroupId('approach', '150+'), 'distance_group' => '150 m+', 'miss' => null],
@@ -585,7 +577,7 @@ it('has no Focus from a stat only one recent Round has, and picks as before', fu
     ]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses'))->toBe([])
         ->and(approachGames($response))->toBe([['Flag A', null]]);
@@ -601,7 +593,7 @@ it('has no Focus when two distance groups tie for lowest or two misses tie for m
     roundsWithStats($golfer, [$tied, $tied]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses'))->toBe([])
         ->and(approachGames($response))->toBe([['Flag A', null]]);
@@ -616,7 +608,7 @@ it('works out the Off the Tee miss Focus from missed left % against missed right
     ]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses'))->toBe([
         ['sg_category' => 'off_the_tee', 'distance_group_id' => null, 'distance_group' => null, 'miss' => 'left'],
@@ -632,7 +624,7 @@ it('steers nothing by fairways hit %, penalties, Greens in Regulation %, up and 
     roundsWithStats($golfer, [$stats, $stats, $stats]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses'))->toBe([])
         ->and(approachGames($response))->toBe([['Flag A', null]]);
@@ -651,14 +643,14 @@ it('uses any eligible Game when none matches the Focus, and removes recent repea
 
     // The previous Practice Session played the only Game in 150 m+.
     playedSession($golfer, $ground, 1, [$long]);
-    $response = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this, setupFor($ground, ['minutes' => 20]))->assertOk();
     expect($response->json('focuses.0.distance_group'))->toBe('150 m+')
         ->and(approachGames($response))->toBe([['Flag A', null]]);
 
     // Retired, nothing is left in the Focus.
     $long->update(['status' => 'retired', 'retired_at' => now()]);
     $mid->update(['status' => 'retired', 'retired_at' => now()]);
-    $response = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this, setupFor($ground, ['minutes' => 20]))->assertOk();
     expect(approachGames($response))->toBe([['Flag A', null]]);
 });
 
@@ -671,7 +663,7 @@ it('prefers the Practice Session\'s Focus when swapping a Session Item or replac
     $ground = groundWith($golfer, ['range_bay']);
     $this->actingAs($golfer);
 
-    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated()->json();
+    $session = generateSession($this, setupFor($ground, ['minutes' => 20]))->assertOk()->json();
     $item = collect($session['items'])->firstWhere('name', 'Flag Long');
 
     $alternatives = $this->getJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}/alternatives")->assertOk();
@@ -695,7 +687,7 @@ it('leaves blank bands out, averaging each distance group over only the Rounds w
     ]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses.0.distance_group'))->toBe('100–150 m')
         ->and(approachGames($response))->toBe([['Flag Mid', 'Picked for your 100–150 m Approach']]);
@@ -712,7 +704,7 @@ it('never makes a distance group the Focus when fewer than 2 recent Rounds enter
     ]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses.0.distance_group'))->toBe('100–150 m');
 });
@@ -728,7 +720,7 @@ it('scales a 9-hole Round\'s band SG to 18 holes', function () {
     ]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses.0.distance_group'))->toBe('150 m+');
 });
@@ -743,7 +735,7 @@ it('has no Focus when the lowest distance group is within 0.10 SG per 18 of the 
     roundsWithStats($golfer, [$close, $close]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses'))->toBe([])
         ->and(approachGames($response))->toBe([['Flag A', null]]);
@@ -757,7 +749,7 @@ it('makes the lowest distance group the Focus once it is more than 0.10 SG per 1
     roundsWithStats($golfer, [$bands, $bands]);
     $ground = groundWith($golfer, ['range_bay']);
 
-    $response = $this->actingAs($golfer)->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 20]))->assertOk();
 
     expect($response->json('focuses.0.distance_group'))->toBe('150 m+');
 });
@@ -775,14 +767,14 @@ it('shows no Focus line on a Game that picking without Focus would also have cho
     $this->actingAs($golfer);
 
     // Approach Any works in every group and comes first by name, so it is picked with or without Focus.
-    $response = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this, setupFor($ground, ['minutes' => 20]))->assertOk();
     expect($response->json('focuses.0.distance_group'))->toBe('150 m+')
         ->and(approachGames($response))->toBe([['Approach Any', null]])
         ->and(approachGames($this->getJson("/api/practice-sessions/{$response->json('id')}")))->toBe([['Approach Any', null]]);
 
     // Retired, it leaves only Flag Long: in the Focus, but the only pick either way.
     GameVersion::firstWhere('name', 'Approach Any')->update(['status' => 'retired', 'retired_at' => now()]);
-    $response = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated();
+    $response = generateSession($this, setupFor($ground, ['minutes' => 20]))->assertOk();
     expect(approachGames($response))->toBe([['Flag Long', null]]);
 });
 
@@ -798,7 +790,7 @@ it('shows the Focus line on a replacement for a retired Game only when the repla
     $this->actingAs($golfer);
 
     // Flag Long comes first by name, so Focus changes nothing; neither does it for its replacement, Flag Long Two.
-    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated()->json();
+    $session = generateSession($this, setupFor($ground, ['minutes' => 20]))->assertOk()->json();
     GameVersion::firstWhere('name', 'Flag Long')->update(['status' => 'retired', 'retired_at' => now()]);
     $this->postJson("/api/practice-sessions/{$session['id']}/start")->assertOk();
 
@@ -814,7 +806,7 @@ it('shows no Focus line on a Game the golfer swapped in by hand, even one in the
     $ground = groundWith($golfer, ['range_bay']);
     $this->actingAs($golfer);
 
-    $session = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 20]))->assertCreated()->json();
+    $session = generateSession($this, setupFor($ground, ['minutes' => 20]))->assertOk()->json();
     $item = collect($session['items'])->firstWhere('name', 'Flag Long');
     expect($item['focus'])->toBe('Picked for your 150 m+ Approach');
 

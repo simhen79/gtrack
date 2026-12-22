@@ -20,10 +20,10 @@ class PracticeSession extends Model
     /** The relations PracticeSessionData reads. */
     public const WITH = [
         'practiceGround', 'facilities', 'categories', 'skips', 'focuses.distanceGroup',
-        'items.facility', 'items.score', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
+        'items.facility', 'items.score', 'items.variation', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
     ];
 
-    protected $fillable = ['practice_ground_id', 'weekly_plan_id', 'picked_sg_categories', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision'];
+    protected $fillable = ['practice_ground_id', 'weekly_plan_id', 'generation_id', 'ai_limit_reached', 'picked_sg_categories', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision'];
 
     protected $attributes = ['snapshot_revision' => 0];
 
@@ -55,6 +55,14 @@ class PracticeSession extends Model
     public function weeklyPlan(): BelongsTo
     {
         return $this->belongsTo(WeeklyPlan::class);
+    }
+
+    /**
+     * @return BelongsTo<Generation, $this>
+     */
+    public function generation(): BelongsTo
+    {
+        return $this->belongsTo(Generation::class);
     }
 
     /** A planned session whose date has passed unplayed. It isn't stored. */

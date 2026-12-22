@@ -22,6 +22,7 @@ $userIdWithoutCascade = [
 $foreignKeysWithoutCascade = [
     'rounds.baseline_id' => 'Restricts, so a Baseline with Rounds can\'t be deleted. AccountController::destroy() deletes the golfer\'s Rounds before the user.',
     'settings.default_baseline_id' => 'Sets null: deleting a Baseline mustn\'t delete the settings. It never holds deletion back, and settings cascade from users.',
+    'practice_sessions.generation_id' => 'Sets null: a Practice Session outlives the Generation that made it. Generations cascade from users, so Delete my account removes both.',
     'session_items.variation_id' => 'Sets null: deleting a Variation mustn\'t delete a Session Item. Variations are retired, never deleted, so only Delete my account removes a golfer\'s own, and their Session Items cascade from users with them.',
 ];
 

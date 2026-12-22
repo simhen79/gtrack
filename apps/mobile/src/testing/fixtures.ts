@@ -48,6 +48,7 @@ export const session = (): PracticeSessionData => ({
   skips: [],
   focuses: [],
   snapshot_revision: 0,
+  ai_limit_reached: false,
   items: [
     item({
       id: 'warm',

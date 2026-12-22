@@ -42,6 +42,8 @@ class PracticeSessionData extends Data
         public array $focuses,
         public array $items,
         public int $snapshot_revision,
+        /** The golfer's monthly LLM cap was reached, so the rules-based pick built it: the session says "AI limit reached". */
+        public bool $ai_limit_reached,
     ) {}
 
     public static function fromSession(PracticeSession $session): self
@@ -67,6 +69,7 @@ class PracticeSessionData extends Data
                 $item, $session->status, $levels, $session->focuses->firstWhere('sg_category', $item->sg_category),
             ))->all(),
             $session->snapshot_revision,
+            $session->ai_limit_reached,
         );
     }
 }

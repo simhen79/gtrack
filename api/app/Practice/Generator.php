@@ -5,6 +5,7 @@ namespace App\Practice;
 use App\Enums\PracticeSessionStatus;
 use App\Enums\SessionItemKind;
 use App\Models\PracticeSession;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -28,21 +29,43 @@ class Generator
      * Generating again rebuilds the golfer's Unplanned Session that hasn't started, avoiding its Games where others fit.
      * Practice Sessions aren't deletable, so it keeps the row and replaces what it holds.
      *
+     * @param  (Closure(Split, Collection<int, Candidate>, Focus, Rotation): ?list<string>)|null  $pick  the LLM's pick of
+     *                                                                                                   Game ids, or null for the rules-based pick
+     * @param  array<string, mixed>  $attributes  more of the session's, such as its Generation
+     *
      * @throws ValidationException when no Game fits the day
      */
-    public function generate(Setup $setup): PracticeSession
+    public function generate(Setup $setup, ?Closure $pick = null, array $attributes = []): PracticeSession
     {
         $replaced = PracticeSession::whereNull('weekly_plan_id')->where('status', PracticeSessionStatus::Planned)->first();
         $avoid = $replaced?->items()->whereNotNull('game_id')->pluck('game_id')->all() ?? [];
         $eligible = Eligible::for($setup);
-        $split = Split::for($setup, Ranking::current(), $eligible);
+        $split = self::check($setup, $eligible);
+        $focus = Focus::current();
+        $rotation = Rotation::current($avoid);
+        $picked = $pick === null ? null : $pick($split, $eligible, $focus, $rotation);
+
+        return DB::transaction(fn () => $this->fill(
+            $replaced ?? new PracticeSession, $setup, $split, $eligible, $focus, $picked === null ? $rotation : $rotation->preferring($picked),
+            ['date' => now()->toDateString(), ...$attributes],
+        ));
+    }
+
+    /**
+     * The split for a setup, refusing one no Game in the Catalogue fits.
+     *
+     * @param  Collection<int, Candidate>|null  $eligible
+     *
+     * @throws ValidationException keyed `facility_ids`
+     */
+    public static function check(Setup $setup, ?Collection $eligible = null): Split
+    {
+        $split = Split::for($setup, Ranking::current(), $eligible ?? Eligible::for($setup));
         if ($split->categories === []) {
             throw ValidationException::withMessages(['facility_ids' => 'No Game in the Catalogue fits today’s Facilities.']);
         }
 
-        return DB::transaction(fn () => $this->fill(
-            $replaced ?? new PracticeSession, $setup, $split, $eligible, Focus::current(), Rotation::current($avoid), ['date' => now()->toDateString()],
-        ));
+        return $split;
     }
 
     /**
@@ -66,6 +89,8 @@ class Generator
             'minutes' => $setup->minutes,
             'ball_cap' => $setup->ballCap,
             'status' => PracticeSessionStatus::Planned,
+            'generation_id' => null,
+            'ai_limit_reached' => false,
             ...$attributes,
         ])->save();
         $session->facilities()->sync($setup->facilities->pluck('id'));
