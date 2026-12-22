@@ -116,9 +116,12 @@ export default function LivePracticeSession() {
     setSignedOut(false);
     setConnection({ kind: 'online' });
     if (result.kind === 'ended') {
+      // Ended with a status other than the phone's: abandoned on the web, even if the phone
+      // had ended it too.
       const before = latest.current;
-      setEnded(before?.status === 'in_progress' ? 'elsewhere' : 'here');
-      if (before?.status === 'in_progress') {
+      const elsewhere = before?.status !== result.status;
+      setEnded(elsewhere ? 'elsewhere' : 'here');
+      if (before && elsewhere) {
         latest.current = { ...before, status: 'abandoned' };
         setState(latest.current);
       }

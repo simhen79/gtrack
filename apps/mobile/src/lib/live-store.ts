@@ -1,6 +1,7 @@
 import type { PracticeSessionData, SessionItemData } from '@gtrack/types';
 import {
   begin as beginLive,
+  setbacksFor,
   snapshot,
   type Ball,
   type ItemProgress,
@@ -225,15 +226,21 @@ export async function openLiveStore(db: Db, upload: UploadClient) {
     pending: () => serially(pending),
 
     /**
-     * Uploads the whole state when anything is dirty. A failure of any kind (no connection, a
-     * 401, an access error, a refusal) discards nothing: the next sync sends it all again.
+     * Uploads the whole state. With nothing dirty it still goes, as a repeat that changes nothing,
+     * to learn whether the session was abandoned on the web. A failure of any kind (no
+     * connection, a 401, an access error, a refusal) discards nothing: the next sync sends it
+     * all again.
      */
     sync: async (): Promise<Sync> => {
       const outgoing = await serially(async () => {
         const row = await sessionRow();
         const state = await read();
-        if (!row || !state || row.revision <= row.confirmed_revision) return null;
-        return { id: row.id, body: { ...snapshot(state), revision: row.revision } };
+        if (!row || !state) return null;
+        return {
+          id: row.id,
+          dirty: row.revision > row.confirmed_revision,
+          body: { ...snapshot(state), revision: row.revision },
+        };
       });
       if (!outgoing) return { kind: 'nothing' };
 
@@ -252,8 +259,9 @@ export async function openLiveStore(db: Db, upload: UploadClient) {
             await db.runAsync('DELETE FROM live_session_items WHERE session_id = ?', [outgoing.id]);
             await db.runAsync('DELETE FROM live_sessions WHERE id = ?', [outgoing.id]);
           });
-          return { kind: 'ended' } as const;
+          return { kind: 'ended', status: answer.status } as const;
         }
+        if (!outgoing.dirty) return { kind: 'nothing' } as const;
         await db.withTransactionAsync(async () => {
           await db.runAsync(
             'UPDATE live_sessions SET confirmed_revision = MAX(confirmed_revision, ?) WHERE id = ?',
@@ -273,15 +281,11 @@ export async function openLiveStore(db: Db, upload: UploadClient) {
 export type Sync =
   /** The server holds everything the phone has. */
   | { kind: 'uploaded' }
-  /** The session has ended on the server, so the phone's copy is wiped. */
-  | { kind: 'ended' }
-  /** Nothing was waiting to upload. */
+  /** The session has ended on the server, with the status it ended with, so the phone's copy is wiped. */
+  | { kind: 'ended'; status: string }
+  /** Nothing was waiting to upload, and the session is still in progress on the server. */
   | { kind: 'nothing' }
   /** Kept on the phone to try again later, with how many finished Games are waiting. */
   | { kind: 'failed'; error: unknown; pending: number };
 
 export type LiveStore = Awaited<ReturnType<typeof openLiveStore>>;
-
-/** A timed Game's setbacks go up with its time; other Games have none. */
-const setbacksFor = (item: SessionItemData, progress: ItemProgress) =>
-  item.score_entry === 'timer' && progress.score !== null ? progress.setbacks.length : null;

@@ -183,9 +183,12 @@ export function snapshot(state: LiveSession) {
         id: item.id,
         started_at: progress.startedAt,
         score: progress.score,
-        setbacks:
-          item.score_entry === 'timer' && progress.score !== null ? progress.setbacks.length : null,
+        setbacks: setbacksFor(item, progress),
         played_at: progress.playedAt,
       })),
   };
 }
+
+/** A timed Game's setbacks go up with its time; other Games have none. */
+export const setbacksFor = (item: SessionItemData, progress: ItemProgress) =>
+  item.score_entry === 'timer' && progress.score !== null ? progress.setbacks.length : null;

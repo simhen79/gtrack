@@ -71,3 +71,9 @@ it('hides another golfer\'s Practice Session in progress on the web', function (
         ],
     );
 });
+
+it('doesn\'t show another golfer\'s Practice Session in progress on Home', function () {
+    startedSession(golfer());
+
+    $this->actingAs(golfer())->get('/')->assertInertia(fn (Assert $page) => $page->where('in_progress', null));
+});

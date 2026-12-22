@@ -17,16 +17,18 @@ import { memoryDb } from '../../testing/memory-db';
 
 /**
  * The server, as far as the store sees it: it takes each upload or fails like the network or
- * the server would, and answers with the session's status.
+ * the server would, ignores one older than what it holds, and answers with the session's status.
  */
 function fakeServer() {
   const server = {
     uploads: [] as Snapshot[],
+    held: null as Snapshot | null,
     failWith: null as unknown,
     upload: async (id: string, body: Snapshot) => {
       if (server.failWith) throw server.failWith;
       server.uploads.push(body);
-      return { status: body.status };
+      if (!server.held || body.revision >= server.held.revision) server.held = body;
+      return { status: server.held.status };
     },
   };
   return server;
@@ -119,9 +121,9 @@ it('keeps Session Items finished with no connection on the phone, marked dirty, 
   );
   expect(await store.pending()).toBe(0);
 
-  // Nothing new to send, so nothing is sent.
+  // Nothing new: the repeat only asks whether the session is still in progress.
   expect(await store.sync()).toEqual({ kind: 'nothing' });
-  expect(server.uploads).toHaveLength(1);
+  expect(server.uploads[1]).toEqual(server.uploads[0]);
 });
 
 it('discards nothing when an upload gets a 401 or an access error, and tries again later', async () => {
@@ -229,7 +231,7 @@ it('wipes the local rows once the final upload is confirmed, and refuses a new P
   );
 
   server.failWith = null;
-  expect(await reopened.sync()).toEqual({ kind: 'ended' });
+  expect(await reopened.sync()).toEqual({ kind: 'ended', status: 'abandoned' });
   expect(server.uploads.at(-1)).toMatchObject({ status: 'abandoned' });
   expect(await reopened.resume()).toBeNull();
   expect(await reopened.canStart()).toBe(true);
@@ -245,7 +247,65 @@ it('wipes the local rows when the Practice Session was abandoned on the web, sin
   let state = await store.begin(session(), at(0));
   state = await play(store, state, (live) => open(live, 1, at(1)));
 
-  expect(await store.sync()).toEqual({ kind: 'ended' });
+  expect(await store.sync()).toEqual({ kind: 'ended', status: 'abandoned' });
   expect(await store.resume()).toBeNull();
   expect(await store.canStart()).toBe(true);
+});
+
+it('wipes the local rows when the Practice Session was abandoned on the web after everything was uploaded', async () => {
+  const server = fakeServer();
+  let status = 'in_progress';
+  const store = await openLiveStore(memoryDb(), async (id, body) => {
+    await server.upload(id, body);
+    return { status };
+  });
+  let state = await store.begin(session(), at(0));
+  state = await play(store, state, (live) => open(live, 1, at(1)));
+  expect(await store.sync()).toEqual({ kind: 'uploaded' });
+
+  status = 'abandoned';
+  expect(await store.sync()).toEqual({ kind: 'ended', status: 'abandoned' });
+  expect(await store.resume()).toBeNull();
+  expect(await store.canStart()).toBe(true);
+});
+
+it('keeps the newer scores when an older upload reaches the server after a newer one', async () => {
+  const server = fakeServer();
+  const onTheWay: (() => void)[] = [];
+  const slow = (id: string, body: Snapshot) =>
+    new Promise<{ status: string }>((resolve) => {
+      onTheWay.push(() => resolve(server.upload(id, body)));
+    });
+  const store = await openLiveStore(memoryDb(), slow);
+  let state = await store.begin(session(), at(0));
+  state = await play(
+    store,
+    state,
+    (live) => open(live, 1, at(1)),
+    hit,
+    hit,
+    hit,
+    hit,
+    (live) => finish(live, at(3)),
+  );
+  const older = store.sync();
+  state = await play(
+    store,
+    state,
+    (live) => open(live, 2, at(4)),
+    (live) => pad(live, 1),
+    (live) => pad(live, 1),
+    (live) => pad(live, 1),
+    (live) => finish(live, at(6)),
+  );
+  const newer = store.sync();
+  while (onTheWay.length < 2) await new Promise((resolve) => setTimeout(resolve, 0));
+
+  onTheWay[1]();
+  expect(await newer).toEqual({ kind: 'uploaded' });
+  onTheWay[0]();
+  expect(await older).toEqual({ kind: 'uploaded' });
+
+  expect(server.held?.items).toContainEqual(expect.objectContaining({ id: 'rings', score: 3 }));
+  expect(await store.pending()).toBe(0);
 });
