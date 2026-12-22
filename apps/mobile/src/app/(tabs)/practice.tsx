@@ -162,6 +162,14 @@ export default function Practice() {
   if (noGround) {
     return (
       <View className="flex-1 gap-4 bg-background px-4">
+        {/* PROTOTYPE (#35): opens the Weekly Plan variants on sample data. */}
+        {__DEV__ && (
+          <Button variant="secondary" onPress={() => router.push('/week-prototype' as never)}>
+            <Button.Label style={{ fontFamily: fonts.extraBold }}>
+              Weekly Plan (prototype)
+            </Button.Label>
+          </Button>
+        )}
         <Title />
         <Card>
           <Card.Body className="gap-3">
@@ -193,6 +201,14 @@ export default function Practice() {
   return (
     <View className="flex-1 bg-background">
       <ScrollView contentContainerClassName="gap-4 px-4 pb-28">
+        {/* PROTOTYPE (#35): opens the Weekly Plan variants on sample data. */}
+        {__DEV__ && (
+          <Button variant="secondary" onPress={() => router.push('/week-prototype' as never)}>
+            <Button.Label style={{ fontFamily: fonts.extraBold }}>
+              Weekly Plan (prototype)
+            </Button.Label>
+          </Button>
+        )}
         <View className="flex-row items-center justify-between">
           <Title />
           <Button

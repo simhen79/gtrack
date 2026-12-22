@@ -30,6 +30,11 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');
     Route::post('/practice-grounds/{practice_ground}/archive', [PracticeGroundsController::class, 'archive'])->name('practice-grounds.archive');
     Route::post('/practice-grounds/{practice_ground}/restore', [PracticeGroundsController::class, 'restore'])->name('practice-grounds.restore');
+
+    // PROTOTYPE (#35), local only: Weekly Plan variants, kept on the prototype/35-weekly-plan branch.
+    if (app()->isLocal()) {
+        Route::inertia('/practice', 'prototype/weekly-plan');
+    }
 });
 
 Route::middleware('auth')->group(function () {

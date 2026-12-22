@@ -1,4 +1,4 @@
-import { BookOpen, ChartLine, Flag, House, Layers, ListUl, MapPin, Persons } from '@gravity-ui/icons';
+import { BookOpen, ChartLine, Flag, House, Layers, ListUl, MapPin, Persons, Target } from '@gravity-ui/icons';
 import type { ComponentType, SVGProps } from 'react';
 
 export type NavItem = {
@@ -17,6 +17,8 @@ export const golferNav: (NavItem & { tab: boolean })[] = [
     { label: 'Home', href: '/', icon: House, tab: true },
     { label: 'Rounds', href: '/rounds', icon: ListUl, tab: true },
     { label: 'Trends', href: '/trends', icon: ChartLine, tab: true },
+    // PROTOTYPE (#35): the Weekly Plan variants.
+    { label: 'Practice', href: '/practice', icon: Target, tab: true },
     { label: 'Practice Grounds', href: '/practice-grounds', icon: MapPin, tab: false },
 ];
 

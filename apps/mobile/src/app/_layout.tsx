@@ -45,6 +45,8 @@ function Screens() {
         <Stack.Screen name="(tabs)" />
         {/* The live Practice Session takes the whole screen, without the tabs. */}
         <Stack.Screen name="live/[id]" options={{ gestureEnabled: false }} />
+        {/* PROTOTYPE (#35): the Weekly Plan variants, full screen without the tabs. */}
+        <Stack.Screen name="week-prototype" />
       </Stack.Protected>
       <Stack.Protected guard={me === null}>
         <Stack.Screen name="sign-in" />
