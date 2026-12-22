@@ -14,7 +14,9 @@ export const item = (overrides: Partial<SessionItemData>): SessionItemData => ({
   balls: 10,
   game_id: 'game',
   game_version_id: 'version',
+  version: 1,
   drill_id: null,
+  variation: null,
   level: 3,
   starting_level: false,
   up: 5,
@@ -46,6 +48,7 @@ export const session = (): PracticeSessionData => ({
   skips: [],
   focuses: [],
   snapshot_revision: 0,
+  session_note: null,
   items: [
     item({
       id: 'warm',

@@ -19,7 +19,7 @@ it('shows a Practice Session in progress on the web with its uploaded scores, re
         ->where('in_progress.practice_ground_name', 'Home club'));
 
     $this->get("/practice-sessions/{$id}")->assertInertia(fn (Assert $page) => $page
-        ->component('practice-sessions/show')
+        ->component('practice-sessions/index')
         ->where('practice_session.status', 'in_progress')
         ->where('practice_session.items.0.name', 'Warm-up')
         ->whereNot('practice_session.items.0.started_at', null)
@@ -34,7 +34,7 @@ it('abandons a Practice Session in progress from the web, so a lost phone doesn\
     $this->putJson("/api/practice-sessions/{$id}/snapshot", ['revision' => 1, 'status' => 'in_progress', 'items' => [itemUpload(liveItem($id, 'Flag A'), score: 7)]])->assertOk();
 
     $this->followingRedirects()->post("/practice-sessions/{$id}/abandon")->assertInertia(fn (Assert $page) => $page
-        ->component('practice-sessions/show')
+        ->component('practice-sessions/index')
         ->hasFlash('toast.title', 'Practice Session abandoned')
         ->where('practice_session.status', 'abandoned')
         ->where('practice_session.items.1.score', 7));

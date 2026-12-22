@@ -33,7 +33,11 @@ class SessionItemData extends Data
         public ?int $balls,
         public ?string $game_id,
         public ?string $game_version_id,
+        /** The Game version's number, such as 2 for v2. */
+        public ?int $version,
         public ?string $drill_id,
+        /** The Variation's wording, or null for the plain Variation, the warm-up and Drills. */
+        public ?string $variation,
         /** Null for a Game with no Levels, and for the warm-up and Drills. */
         public ?int $level,
         /** Whether the Level comes from the Handicap Index, the Game never having been played. */
@@ -78,7 +82,9 @@ class SessionItemData extends Data
             $item->balls,
             $item->game_id,
             $item->game_version_id,
+            $version?->version,
             $item->drill_id,
+            $item->variation?->is_plain === false ? $item->variation->wording : null,
             $planned ? $row?->level : $item->level,
             $version !== null && $levels->isStartingLevel($version),
             $planned ? $row?->up : $item->up,

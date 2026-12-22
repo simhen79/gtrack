@@ -16,6 +16,7 @@ use App\Http\Controllers\FallbackHandicapController;
 use App\Http\Controllers\PracticeGroundsController;
 use App\Http\Controllers\PracticeSessionsController;
 use App\Http\Controllers\RoundsController;
+use App\Http\Controllers\ScoresController;
 use App\Http\Controllers\TrendsController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -32,8 +33,14 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');
     Route::post('/practice-grounds/{practice_ground}/archive', [PracticeGroundsController::class, 'archive'])->name('practice-grounds.archive');
     Route::post('/practice-grounds/{practice_ground}/restore', [PracticeGroundsController::class, 'restore'])->name('practice-grounds.restore');
+    Route::get('/practice-sessions', [PracticeSessionsController::class, 'index'])->name('practice-sessions.index');
     Route::get('/practice-sessions/{practice_session}', [PracticeSessionsController::class, 'show'])->name('practice-sessions.show');
     Route::post('/practice-sessions/{practice_session}/abandon', [PracticeSessionsController::class, 'abandon'])->name('practice-sessions.abandon');
+    Route::put('/practice-sessions/{practice_session}/note', [PracticeSessionsController::class, 'note'])->name('practice-sessions.note');
+    Route::scopeBindings()->group(function () {
+        Route::put('/practice-sessions/{practice_session}/items/{item}/score', [ScoresController::class, 'update']);
+        Route::delete('/practice-sessions/{practice_session}/items/{item}/score', [ScoresController::class, 'destroy']);
+    });
 });
 
 Route::middleware('auth')->group(function () {

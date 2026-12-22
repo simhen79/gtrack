@@ -37,6 +37,8 @@ class PracticeSessionData extends Data
         public array $focuses,
         public array $items,
         public int $snapshot_revision,
+        /** Written once the session is over; null when there's none. */
+        public ?string $session_note,
     ) {}
 
     public static function fromSession(PracticeSession $session): self
@@ -60,6 +62,7 @@ class PracticeSessionData extends Data
                 $item, $session->status, $levels, $session->focuses->firstWhere('sg_category', $item->sg_category),
             ))->all(),
             $session->snapshot_revision,
+            $session->session_note,
         );
     }
 }
