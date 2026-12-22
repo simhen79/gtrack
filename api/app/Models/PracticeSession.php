@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 /** One visit's plan of Session Items. Without a Weekly Plan it's an Unplanned Session. */
 class PracticeSession extends Model
@@ -18,10 +19,10 @@ class PracticeSession extends Model
     /** The relations PracticeSessionData reads. */
     public const WITH = [
         'practiceGround', 'facilities', 'categories', 'skips', 'focuses.distanceGroup',
-        'items.facility', 'items.score', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
+        'items.facility', 'items.score', 'items.variation', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
     ];
 
-    protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision'];
+    protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision', 'session_note'];
 
     protected $attributes = ['snapshot_revision' => 0];
 
@@ -36,6 +37,24 @@ class PracticeSession extends Model
             'snapshot_revision' => 'integer',
             'started_at' => 'datetime',
         ];
+    }
+
+    /** Completed, or ended early: the phone is done with it. */
+    public function isOver(): bool
+    {
+        return in_array($this->status, [PracticeSessionStatus::Completed, PracticeSessionStatus::Abandoned], true);
+    }
+
+    /**
+     * Saves the Session Note, or clears it when null. Only once the session is over: until then
+     * the phone is still playing it. Phone and web follow the same rule, and the last save wins.
+     *
+     * @throws ValidationException
+     */
+    public function saveSessionNote(?string $note): void
+    {
+        $this->isOver() || throw ValidationException::withMessages(['session_note' => 'A Session Note opens once the Practice Session ends.']);
+        $this->update(['session_note' => $note]);
     }
 
     /**

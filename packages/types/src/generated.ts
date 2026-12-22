@@ -142,6 +142,11 @@ to: number | null,
 },
 };
 export type LengthAwarePaginatorInterface<TKey, TValue> = LengthAwarePaginator<TKey, TValue>;
+export type LevelMoveData = {
+name: string,
+from: number,
+to: number,
+};
 export type MeData = {
 id: string,
 email: string,
@@ -156,6 +161,13 @@ golfers: number,
 guess: RoundCourseData | null,
 };
 export type PaginatedDataCollection<TKey, TValue> = LengthAwarePaginator<TKey, TValue>;
+export type PracticeDashboardData = {
+sessions_30_days: number,
+weeks: number[],
+minutes: Record<string, number>,
+games_up: number,
+level_moves: LevelMoveData[],
+};
 export type PracticeGroundData = {
 id: string,
 name: string,
@@ -183,8 +195,17 @@ skips: SessionSkipData[],
 focuses: SessionFocusData[],
 items: SessionItemData[],
 snapshot_revision: number,
+session_note: string | null,
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
+export type PracticeSessionSummaryData = {
+id: string,
+date: string,
+practice_ground_name: string,
+status: PracticeSessionStatus,
+games: number,
+scored: number,
+};
 export type Role = 'admin' | 'golfer';
 export type RoundCourseData = {
 id: string,
@@ -279,7 +300,9 @@ minutes: number,
 balls: number | null,
 game_id: string | null,
 game_version_id: string | null,
+version: number | null,
 drill_id: string | null,
+variation: string | null,
 level: number | null,
 starting_level: boolean,
 up: number | null,
@@ -331,6 +354,20 @@ range_bay_minutes: number | null,
 export type StartingLevelData = {
 from: string | null,
 level: number,
+};
+export type TimedGameHistoryData = {
+game_id: string,
+name: string,
+practice_ground_id: string,
+practice_ground_name: string,
+best: number,
+times: TimedTimeData[],
+};
+export type TimedTimeData = {
+practice_session_id: string,
+date: string,
+score: number,
+setbacks: number | null,
 };
 export type ToastData = {
 status: ToastStatus,
