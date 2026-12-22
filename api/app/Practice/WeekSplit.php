@@ -1,0 +1,171 @@
+<?php
+
+namespace App\Practice;
+
+use App\Enums\SgCategory;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * How a Weekly Plan shares its visits' time: across the whole week, 50/25/15/10 by SG Category
+ * rank (equal shares with no Rounds), in 5-minute steps after each visit's warm-up. Each visit
+ * covers at most two SG Categories, only those its Facilities allow. The weakest is placed first,
+ * at the visits that can serve the fewest SG Categories, so the flexible visits stay free for the
+ * rest. A category no visit allows is skipped with its reason, and its share moves to the next.
+ *
+ * A visit with picked SG Categories covers only those, split as an Unplanned Session's would be,
+ * and sits outside the shares: the other visits share the week as if it weren't there.
+ */
+final readonly class WeekSplit
+{
+    /** @var list<int> by rank, weakest first */
+    public const SHARES = [50, 25, 15, 10];
+
+    /**
+     * @param  list<Split>  $visits  in the order given
+     * @param  list<array{category: SgCategory, target: int, minutes: int}>  $shares  weakest first
+     * @param  list<array{category: SgCategory, reason: string}>  $skips
+     */
+    public function __construct(
+        public array $visits,
+        public array $shares,
+        public array $skips,
+    ) {}
+
+    /**
+     * @param  list<array{setup: Setup, picked: list<SgCategory>|null}>  $visits
+     * @param  list<SgCategory>|null  $ranking  weakest first, or null with no Rounds
+     *
+     * @throws ValidationException keyed by the visit when no Game fits it, or it picks an SG Category it can't serve
+     */
+    public static function for(array $visits, ?array $ranking): self
+    {
+        $order = $ranking ?? SgCategory::cases();
+        $allowed = array_map(fn (array $visit) => self::allowed($visit['setup'], $order), $visits);
+        foreach ($visits as $index => $visit) {
+            if ($allowed[$index] === []) {
+                throw ValidationException::withMessages(["visits.{$index}.facility_ids" => 'No Game in the Catalogue fits this visit’s Facilities.']);
+            }
+            foreach ($visit['picked'] ?? [] as $category) {
+                if (! in_array($category, $allowed[$index], true)) {
+                    throw ValidationException::withMessages(["visits.{$index}.sg_categories" => Split::reason($category, $visit['setup']).': pick another SG Category.']);
+                }
+            }
+        }
+
+        $automatic = array_keys(array_filter($visits, fn (array $visit) => empty($visit['picked'])));
+        $budgets = array_map(fn (array $visit) => Split::budget($visit['setup']->minutes), $visits);
+
+        // The week's targets, over the automatic visits, moving a share no visit can serve on to the next category.
+        $skips = [];
+        $served = [];
+        $carry = 0;
+        foreach ($order as $rank => $category) {
+            $share = $ranking === null ? 100 / count($order) : self::SHARES[$rank];
+            if (collect($automatic)->contains(fn (int $index) => in_array($category, $allowed[$index], true))) {
+                $served[] = ['category' => $category, 'share' => $share + $carry];
+                $carry = 0;
+            } elseif ($automatic !== []) {
+                $skips[] = ['category' => $category, 'reason' => 'no planned visit can practise it'];
+                $carry += $share;
+            }
+        }
+        if ($served !== []) {
+            $served[count($served) - 1]['share'] += $carry;
+        }
+        $targets = self::targets(array_sum(array_map(fn (int $index) => $budgets[$index], $automatic)), $served);
+
+        // Fill the targets weakest first.
+        $splits = array_fill(0, count($visits), []);
+        $free = $budgets;
+        foreach ($targets as $category => $left) {
+            $category = SgCategory::from($category);
+            while ($left > 0) {
+                $index = collect($automatic)
+                    ->filter(fn (int $index) => $free[$index] > 0 && in_array($category, $allowed[$index], true)
+                        && (isset($splits[$index][$category->value]) || count($splits[$index]) < 2))
+                    ->sortBy(fn (int $index) => [! isset($splits[$index][$category->value]), count($allowed[$index]), -$free[$index], $index])
+                    ->first();
+                if ($index === null) {
+                    break;
+                }
+                $minutes = min($left, $free[$index]);
+                $splits[$index][$category->value] = ($splits[$index][$category->value] ?? 0) + $minutes;
+                $free[$index] -= $minutes;
+                $left -= $minutes;
+            }
+        }
+
+        // Time a visit couldn't give to the targets goes to what it already covers, or else to its weakest.
+        foreach ($automatic as $index) {
+            if ($free[$index] > 0) {
+                $category = array_key_first($splits[$index]) ?? $allowed[$index][0]->value;
+                $splits[$index][$category] = ($splits[$index][$category] ?? 0) + $free[$index];
+            }
+        }
+
+        $result = [];
+        foreach ($visits as $index => $visit) {
+            if (! empty($visit['picked'])) {
+                $picked = array_values(array_filter($order, fn (SgCategory $category) => in_array($category, $visit['picked'], true)));
+                $minutes = Split::shares($budgets[$index], count($picked), $ranking !== null);
+                $categories = array_map(fn (SgCategory $category, int $minutes) => ['category' => $category, 'minutes' => $minutes], $picked, $minutes);
+            } else {
+                $categories = collect($order)
+                    ->filter(fn (SgCategory $category) => isset($splits[$index][$category->value]))
+                    ->map(fn (SgCategory $category) => ['category' => $category, 'minutes' => $splits[$index][$category->value]])
+                    ->values()->all();
+            }
+            $result[] = new Split($categories, empty($visit['picked']) ? $skips : [], null);
+        }
+
+        $planned = collect($automatic)->flatMap(fn (int $index) => $result[$index]->categories);
+
+        return new self(
+            $result,
+            collect($order)->filter(fn (SgCategory $category) => isset($targets[$category->value]))->map(fn (SgCategory $category) => [
+                'category' => $category,
+                'target' => $targets[$category->value],
+                'minutes' => $planned->where('category', $category)->sum('minutes'),
+            ])->values()->all(),
+            $skips,
+        );
+    }
+
+    /**
+     * Each served category's minutes in 5-minute steps, adding up to the budget: each is rounded down, then the
+     * steps left go to the largest remainders, the weakest first on a tie.
+     *
+     * @param  list<array{category: SgCategory, share: float|int}>  $served
+     * @return array<string, int> by SG Category value, weakest first
+     */
+    private static function targets(int $budget, array $served): array
+    {
+        if ($served === []) {
+            return [];
+        }
+        $total = array_sum(array_column($served, 'share'));
+        $step = Split::STEP_MINUTES;
+        $raw = array_map(fn (array $part) => $budget * $part['share'] / $total / $step, $served);
+        $steps = array_map(fn (float $value) => (int) floor($value + 1e-9), $raw);
+        $order = array_keys($raw);
+        usort($order, fn (int $a, int $b) => [$raw[$b] - $steps[$b], $a] <=> [$raw[$a] - $steps[$a], $b]);
+        for ($left = intdiv($budget, $step) - array_sum($steps), $i = 0; $left > 0; $left--, $i++) {
+            $steps[$order[$i % count($order)]]++;
+        }
+
+        return collect($served)->mapWithKeys(fn (array $part, int $index) => [$part['category']->value => $steps[$index] * $step])->all();
+    }
+
+    /**
+     * The SG Categories with a Game that fits the visit, in ranking order.
+     *
+     * @param  list<SgCategory>  $order
+     * @return list<SgCategory>
+     */
+    private static function allowed(Setup $setup, array $order): array
+    {
+        $games = Eligible::for($setup)->filter(fn (Candidate $candidate) => $candidate->isGame());
+
+        return array_values(array_filter($order, fn (SgCategory $category) => $games->contains(fn (Candidate $candidate) => $candidate->category === $category)));
+    }
+}

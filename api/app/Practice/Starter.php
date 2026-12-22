@@ -8,6 +8,7 @@ use App\Enums\SessionItemKind;
 use App\Models\GameVersion;
 use App\Models\PracticeSession;
 use App\Models\SessionItem;
+use App\Models\Setting;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -30,6 +31,12 @@ class Starter
                 $session = PracticeSession::lockForUpdate()->findOrFail($session->id);
                 if ($session->status !== PracticeSessionStatus::Planned) {
                     throw self::refusal('This Practice Session has already started.');
+                }
+                if ($session->lapsed()) {
+                    throw self::refusal('This Practice Session lapsed, and nothing carries over.');
+                }
+                if ($session->weekly_plan_id !== null && $session->date->toDateString() > Setting::today()) {
+                    throw self::refusal('This Practice Session is planned for '.$session->date->format('l').'.');
                 }
                 if (PracticeSession::where('status', PracticeSessionStatus::InProgress)->exists()) {
                     throw self::refusal('Finish the Practice Session in progress before starting another.');

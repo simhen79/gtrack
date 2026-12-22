@@ -22,6 +22,12 @@ class Setting extends Model
         ];
     }
 
+    /** Today's date where the golfer is. */
+    public static function today(): string
+    {
+        return now(self::value('timezone') ?? config('app.timezone'))->toDateString();
+    }
+
     /**
      * @return BelongsTo<Baseline, $this>
      */

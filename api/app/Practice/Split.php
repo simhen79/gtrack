@@ -51,13 +51,7 @@ final readonly class Split
             }
         }
 
-        $budget = max(0, $setup->minutes - self::WARM_UP_MINUTES);
-        $first = match (true) {
-            count($picked) < 2 => $budget,
-            $ranking === null => (int) ceil($budget / 2 / self::STEP_MINUTES) * self::STEP_MINUTES,
-            default => (int) round($budget * 2 / 3 / self::STEP_MINUTES) * self::STEP_MINUTES,
-        };
-        $minutes = array_slice([$first, $budget - $first], 0, count($picked));
+        $minutes = self::shares(self::budget($setup->minutes), count($picked), $ranking !== null);
 
         // The ball cap: the range bay's categories share what the balls allow, in proportion.
         $rangeBayMinutes = null;
@@ -84,6 +78,28 @@ final readonly class Split
         );
     }
 
+    /** A visit's minutes after the warm-up. */
+    public static function budget(int $minutes): int
+    {
+        return max(0, $minutes - self::WARM_UP_MINUTES);
+    }
+
+    /**
+     * One SG Category gets the whole budget; two share it 2:1 towards the weaker, or 1:1 without a ranking, in 5-minute steps.
+     *
+     * @return list<int>
+     */
+    public static function shares(int $budget, int $count, bool $ranked): array
+    {
+        $first = match (true) {
+            $count < 2 => $budget,
+            ! $ranked => (int) ceil($budget / 2 / self::STEP_MINUTES) * self::STEP_MINUTES,
+            default => (int) round($budget * 2 / 3 / self::STEP_MINUTES) * self::STEP_MINUTES,
+        };
+
+        return array_slice([$first, $budget - $first], 0, $count);
+    }
+
     /** Whether the category's Games today are all at the range bay. */
     private static function playedAtRange(SgCategory $category, Collection $eligible): bool
     {
@@ -92,7 +108,7 @@ final readonly class Split
     }
 
     /** "no putting green today": the Facilities it's played at that aren't on hand, or else the features. */
-    private static function reason(SgCategory $category, Setup $setup): string
+    public static function reason(SgCategory $category, Setup $setup): string
     {
         $keys = $category->facilityKeys();
         $missing = Facility::whereIn('key', $keys)->get()

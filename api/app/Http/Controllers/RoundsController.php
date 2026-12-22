@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Data\BaselineData;
+use App\Data\PlanOfferData;
 use App\Data\RoundFormData;
 use App\Data\RoundSummaryData;
 use App\Data\SgBandData;
@@ -43,6 +44,8 @@ class RoundsController extends Controller
         $round = DB::transaction(fn () => tap(Round::create($this->roundAttributes($request)))
             ->saveAdvancedStats($request->validated('stats') ?? [], $request->validated('bands') ?? []));
         $this->toast('Round saved', $round->courseName());
+        // Practice follows the latest Round: offer to plan the week from it, or to rebuild the plan.
+        Inertia::flash('plan_offer', PlanOfferData::current()->toArray());
 
         return to_route('rounds.index');
     }

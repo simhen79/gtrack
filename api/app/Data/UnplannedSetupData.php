@@ -29,7 +29,7 @@ class UnplannedSetupData extends Data
     public static function current(): self
     {
         $inProgress = PracticeSession::where('status', PracticeSessionStatus::InProgress)->value('id');
-        $last = PracticeSession::with('practiceGround', 'facilities')->latest()->first();
+        $last = PracticeSession::with('practiceGround', 'facilities')->whereNull('weekly_plan_id')->latest()->first();
         if ($last !== null && $last->practiceGround->archived_at === null) {
             return new self($last->practice_ground_id, $last->minutes, $last->facilities->pluck('id')->all(), $last->ball_cap, $inProgress);
         }

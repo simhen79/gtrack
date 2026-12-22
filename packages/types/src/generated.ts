@@ -156,6 +156,12 @@ golfers: number,
 guess: RoundCourseData | null,
 };
 export type PaginatedDataCollection<TKey, TValue> = LengthAwarePaginator<TKey, TValue>;
+export type PlanDayState = 'rest' | 'planned' | 'lapsed' | 'in_progress' | 'completed' | 'abandoned';
+export type PlanOfferData = {
+kind: PlanOfferKind,
+dates: string[],
+};
+export type PlanOfferKind = 'plan' | 'rebuild';
 export type PracticeGroundData = {
 id: string,
 name: string,
@@ -169,14 +175,22 @@ practice_grounds: PracticeGroundData[],
 archived: PracticeGroundData[],
 facilities: FacilityData[],
 };
+export type PracticePageData = {
+weekly_plan: WeeklyPlanData | null,
+today: string,
+practice_grounds: PracticeGroundData[],
+facilities: FacilityData[],
+};
 export type PracticeSessionData = {
 id: string,
 status: PracticeSessionStatus,
 date: string,
+weekly_plan_id: string | null,
 practice_ground_id: string,
 practice_ground_name: string,
 minutes: number,
 ball_cap: number | null,
+picked_sg_categories: SgCategory[] | null,
 facility_ids: string[],
 categories: SessionCategoryData[],
 skips: SessionSkipData[],
@@ -357,4 +371,27 @@ id: string,
 wording: string,
 miss_direction: string | null,
 is_plain: boolean,
+};
+export type WeekShareData = {
+sg_category: SgCategory,
+target: number,
+minutes: number,
+};
+export type WeekSplitData = {
+visits: SessionCategoryData[][],
+shares: WeekShareData[],
+skips: SessionSkipData[],
+};
+export type WeeklyPlanData = {
+id: string,
+starts_on: string,
+ends_on: string,
+days: WeeklyPlanDayData[],
+shares: WeekShareData[],
+skips: SessionSkipData[],
+};
+export type WeeklyPlanDayData = {
+date: string,
+state: PlanDayState,
+session: PracticeSessionData | null,
 };

@@ -32,8 +32,7 @@ class Generator
      */
     public function generate(Setup $setup): PracticeSession
     {
-        $replaced = PracticeSession::where('status', PracticeSessionStatus::Planned)->first();
-        $focus = Focus::current();
+        $replaced = PracticeSession::whereNull('weekly_plan_id')->where('status', PracticeSessionStatus::Planned)->first();
         $avoid = $replaced?->items()->whereNotNull('game_id')->pluck('game_id')->all() ?? [];
         $eligible = Eligible::for($setup);
         $split = Split::for($setup, Ranking::current(), $eligible);
@@ -41,52 +40,62 @@ class Generator
             throw ValidationException::withMessages(['facility_ids' => 'No Game in the Catalogue fits today’s Facilities.']);
         }
 
-        $picks = $this->pick($setup, $split, $eligible, Rotation::current($avoid, $focus));
-        $plainIds = $this->pick($setup, $split, $eligible, Rotation::current($avoid))->map(fn (Candidate $candidate) => $candidate->id());
+        return DB::transaction(fn () => $this->build(
+            $replaced ?? new PracticeSession, $setup, $split, $eligible, Focus::current(), Rotation::current($avoid), ['date' => now()->toDateString()],
+        ));
+    }
+
+    /**
+     * Fills the session from its split, replacing whatever it held, with the Rotation's picks. Call it inside a transaction.
+     *
+     * @param  Collection<int, Candidate>  $eligible
+     * @param  array<string, mixed>  $attributes  the date, and the Weekly Plan for a planned session
+     */
+    public function build(PracticeSession $session, Setup $setup, Split $split, Collection $eligible, Focus $focus, Rotation $rotation, array $attributes): PracticeSession
+    {
+        $picks = $this->pick($setup, $split, $eligible, $rotation->withFocus($focus));
+        $plainIds = $this->pick($setup, $split, $eligible, $rotation)->map(fn (Candidate $candidate) => $candidate->id());
         $items = $picks->groupBy(fn (Candidate $candidate) => $candidate->facility->id)->flatten(1);
 
-        return DB::transaction(function () use ($setup, $split, $focus, $items, $plainIds, $replaced) {
-            $replaced?->items()->delete();
-            $replaced?->categories()->delete();
-            $replaced?->skips()->delete();
-            $replaced?->focuses()->delete();
-            $session = $replaced ?? new PracticeSession;
-            $session->fill([
-                'practice_ground_id' => $setup->ground->id,
-                'date' => now()->toDateString(),
-                'minutes' => $setup->minutes,
-                'ball_cap' => $setup->ballCap,
-                'status' => PracticeSessionStatus::Planned,
-            ])->save();
-            $session->facilities()->sync($setup->facilities->pluck('id'));
-            foreach ($split->categories as $position => $category) {
-                $session->categories()->create(['position' => $position, 'sg_category' => $category['category'], 'minutes' => $category['minutes']]);
-                $group = $focus->distanceGroup($category['category']);
-                $miss = $focus->miss($category['category']);
-                if ($group !== null || $miss !== null) {
-                    $session->focuses()->create(['sg_category' => $category['category'], 'distance_group_id' => $group?->id, 'miss_direction' => $miss]);
-                }
+        $session->items()->delete();
+        $session->categories()->delete();
+        $session->skips()->delete();
+        $session->focuses()->delete();
+        $session->fill([
+            'practice_ground_id' => $setup->ground->id,
+            'minutes' => $setup->minutes,
+            'ball_cap' => $setup->ballCap,
+            'status' => PracticeSessionStatus::Planned,
+            ...$attributes,
+        ])->save();
+        $session->facilities()->sync($setup->facilities->pluck('id'));
+        foreach ($split->categories as $position => $category) {
+            $session->categories()->create(['position' => $position, 'sg_category' => $category['category'], 'minutes' => $category['minutes']]);
+            $group = $focus->distanceGroup($category['category']);
+            $miss = $focus->miss($category['category']);
+            if ($group !== null || $miss !== null) {
+                $session->focuses()->create(['sg_category' => $category['category'], 'distance_group_id' => $group?->id, 'miss_direction' => $miss]);
             }
-            foreach ($split->skips as $skip) {
-                $session->skips()->create(['sg_category' => $skip['category'], 'reason' => $skip['reason']]);
-            }
+        }
+        foreach ($split->skips as $skip) {
+            $session->skips()->create(['sg_category' => $skip['category'], 'reason' => $skip['reason']]);
+        }
 
+        $session->items()->create([
+            'position' => 0,
+            'kind' => SessionItemKind::WarmUp,
+            'facility_id' => $items->first()?->facility->id ?? $setup->facilities->first()->id,
+            'minutes' => Split::WARM_UP_MINUTES,
+        ]);
+        foreach ($items->values() as $index => $candidate) {
             $session->items()->create([
-                'position' => 0,
-                'kind' => SessionItemKind::WarmUp,
-                'facility_id' => $items->first()?->facility->id ?? $setup->facilities->first()->id,
-                'minutes' => Split::WARM_UP_MINUTES,
+                'position' => $index + 1,
+                ...$candidate->itemAttributes(),
+                'picked_for_focus' => $focus->prefers($candidate) && ! $plainIds->contains($candidate->id()),
             ]);
-            foreach ($items->values() as $index => $candidate) {
-                $session->items()->create([
-                    'position' => $index + 1,
-                    ...$candidate->itemAttributes(),
-                    'picked_for_focus' => $focus->prefers($candidate) && ! $plainIds->contains($candidate->id()),
-                ]);
-            }
+        }
 
-            return $session;
-        });
+        return $session;
     }
 
     /**
