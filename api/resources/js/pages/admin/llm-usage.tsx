@@ -3,6 +3,7 @@ import type { LlmCallData, LlmPurpose, LlmUsageGolferData } from '@gtrack/types'
 import { Head, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { AdminTabs } from '../../components/admin-tabs';
+import type { ShellProps } from '../../layouts/app-shell';
 
 type Props = { month: string; golfers: LlmUsageGolferData[]; calls: LlmCallData[] };
 
@@ -18,6 +19,20 @@ const tokens = (count: number) => count.toLocaleString();
 
 /** "December 2026" */
 const monthName = (month: string) => new Date(`${month}-01T00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+/** An email that wraps after its @ rather than mid-word on a phone. */
+const Email = ({ email }: { email: string }) => {
+    const at = email.lastIndexOf('@');
+    return at < 0 ? (
+        email
+    ) : (
+        <>
+            {email.slice(0, at)}
+            <wbr />
+            {email.slice(at)}
+        </>
+    );
+};
 
 const ROW = 'bg-surface-secondary [&>td:first-child]:rounded-s-[14px] [&>td:last-child]:rounded-e-[14px]';
 
@@ -42,7 +57,7 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
                             <thead>
                                 <tr className="text-left text-[13px] text-muted">
                                     <th className="px-3 font-medium">Golfer</th>
-                                    <th className="px-3 text-right font-medium">Cost</th>
+                                    <th className="hidden px-3 text-right font-medium sm:table-cell">Cost</th>
                                     <th className="hidden px-3 text-right font-medium sm:table-cell">Calls</th>
                                     <th className="hidden px-3 text-right font-medium md:table-cell">Tokens in / out</th>
                                     <th className="px-3 font-medium">Monthly cap</th>
@@ -52,9 +67,14 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
                                 {golfers.map((golfer) => (
                                     <tr key={golfer.id} className={`${ROW} align-top`}>
                                         <td className="px-3 py-2">
-                                            <span className="block py-2 break-all">{golfer.email}</span>
+                                            <span className="block py-2 break-words max-sm:pb-0">
+                                                <Email email={golfer.email} />
+                                            </span>
+                                            <span className="block pb-2 text-[13px] text-muted tabular-nums sm:hidden">
+                                                {dollars(golfer.month_cost)} this month
+                                            </span>
                                         </td>
-                                        <td className="px-3 py-2 text-right">
+                                        <td className="hidden px-3 py-2 text-right sm:table-cell">
                                             <span className="block py-2 font-bold tabular-nums">{dollars(golfer.month_cost)}</span>
                                         </td>
                                         <td className="hidden px-3 py-2 text-right sm:table-cell">
@@ -90,7 +110,7 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
                             <table className="w-full border-separate border-spacing-y-1.5 text-[14px]">
                                 <thead>
                                     <tr className="text-left text-[13px] text-muted">
-                                        <th className="px-3 font-medium">Golfer</th>
+                                        <th className="hidden px-3 font-medium sm:table-cell">Golfer</th>
                                         <th className="px-3 font-medium">For</th>
                                         <th className="hidden px-3 text-right font-medium lg:table-cell">Uncached in</th>
                                         <th className="hidden px-3 text-right font-medium lg:table-cell">Cache read / write</th>
@@ -101,9 +121,14 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
                                 <tbody>
                                     {calls.map((call, index) => (
                                         <tr key={index} className={ROW}>
-                                            <td className="px-3 py-3 break-all">{call.golfer}</td>
-                                            <td className="px-3 py-3">
+                                            <td className="hidden px-3 py-3 break-words sm:table-cell">
+                                                <Email email={call.golfer} />
+                                            </td>
+                                            <td className="px-3 py-3 max-sm:rounded-s-[14px]">
                                                 {PURPOSE[call.purpose]}
+                                                <span className="block break-words sm:hidden">
+                                                    <Email email={call.golfer} />
+                                                </span>
                                                 <span className="block text-[13px] text-muted">
                                                     {call.model} · {monthName(call.month)}
                                                     {call.failed && <span className="font-bold text-danger"> · Failed</span>}
@@ -127,6 +152,8 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
     );
 }
 
+LlmUsage.layout = { title: 'LLM usage' } satisfies ShellProps;
+
 /** A golfer's monthly cap in dollars, saved on its own. */
 function CapField({ golfer }: { golfer: LlmUsageGolferData }) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
@@ -141,12 +168,12 @@ function CapField({ golfer }: { golfer: LlmUsageGolferData }) {
                 aria-label={`Monthly cap for ${golfer.email}`}
                 minValue={0}
                 maxValue={1000}
-                step={0.5}
+                step={0.01}
                 formatOptions={{ style: 'currency', currency: 'USD' }}
                 isInvalid={editing && 'llm_monthly_cap' in errors}
                 value={cap}
                 onChange={(value) => setCap(Number.isNaN(value) ? Number(golfer.cap) : value)}
-                className="w-28"
+                className="w-24"
             >
                 <NumberField.Group>
                     <NumberField.Input className="text-right tabular-nums" />
