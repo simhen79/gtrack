@@ -231,7 +231,7 @@ it('wipes the local rows once the final upload is confirmed, and refuses a new P
   );
 
   server.failWith = null;
-  expect(await reopened.sync()).toEqual({ kind: 'ended', status: 'abandoned' });
+  expect(await reopened.sync()).toEqual({ kind: 'ended', status: 'abandoned', elsewhere: false });
   expect(server.uploads.at(-1)).toMatchObject({ status: 'abandoned' });
   expect(await reopened.resume()).toBeNull();
   expect(await reopened.canStart()).toBe(true);
@@ -247,7 +247,7 @@ it('wipes the local rows when the Practice Session was abandoned on the web, sin
   let state = await store.begin(session(), at(0));
   state = await play(store, state, (live) => open(live, 1, at(1)));
 
-  expect(await store.sync()).toEqual({ kind: 'ended', status: 'abandoned' });
+  expect(await store.sync()).toEqual({ kind: 'ended', status: 'abandoned', elsewhere: true });
   expect(await store.resume()).toBeNull();
   expect(await store.canStart()).toBe(true);
 });
@@ -264,9 +264,28 @@ it('wipes the local rows when the Practice Session was abandoned on the web afte
   expect(await store.sync()).toEqual({ kind: 'uploaded' });
 
   status = 'abandoned';
-  expect(await store.sync()).toEqual({ kind: 'ended', status: 'abandoned' });
+  expect(await store.sync()).toEqual({ kind: 'ended', status: 'abandoned', elsewhere: true });
   expect(await store.resume()).toBeNull();
   expect(await store.canStart()).toBe(true);
+});
+
+it('tells every upload that overlaps an Abandon on the web that it happened there', async () => {
+  const server = fakeServer();
+  const store = await openLiveStore(memoryDb(), async (id, body) => {
+    await server.upload(id, body);
+    return { status: 'abandoned' };
+  });
+  let state = await store.begin(session(), at(0));
+  state = await play(store, state, (live) => open(live, 1, at(1)));
+
+  // On opening the app, the live screen and the network listener both upload at once.
+  const both = await Promise.all([store.sync(), store.sync()]);
+
+  expect(both).toEqual([
+    { kind: 'ended', status: 'abandoned', elsewhere: true },
+    { kind: 'ended', status: 'abandoned', elsewhere: true },
+  ]);
+  expect(await store.resume()).toBeNull();
 });
 
 it('keeps the newer scores when an older upload reaches the server after a newer one', async () => {

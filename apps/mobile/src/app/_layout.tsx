@@ -58,7 +58,8 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       {/* Outside HeroUI's provider, so sheets and dialogs it portals to its PortalHost still see the session. */}
       <SessionProvider>
-        <HeroUINativeProvider>
+        {/* Only the live screen's Toasts sit at the bottom: lift them clear of its scoring buttons. */}
+        <HeroUINativeProvider config={{ toast: { insets: { bottom: 132 } } }}>
           <Screens />
         </HeroUINativeProvider>
       </SessionProvider>

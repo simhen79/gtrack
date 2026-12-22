@@ -259,7 +259,10 @@ export async function openLiveStore(db: Db, upload: UploadClient) {
             await db.runAsync('DELETE FROM live_session_items WHERE session_id = ?', [outgoing.id]);
             await db.runAsync('DELETE FROM live_sessions WHERE id = ?', [outgoing.id]);
           });
-          return { kind: 'ended', status: answer.status } as const;
+          // Judged against what this upload sent, not the phone's copy now: an upload that
+          // overlaps this one may already have wiped it.
+          const elsewhere = answer.status !== outgoing.body.status;
+          return { kind: 'ended', status: answer.status, elsewhere } as const;
         }
         if (!outgoing.dirty) return { kind: 'nothing' } as const;
         await db.withTransactionAsync(async () => {
@@ -281,8 +284,11 @@ export async function openLiveStore(db: Db, upload: UploadClient) {
 export type Sync =
   /** The server holds everything the phone has. */
   | { kind: 'uploaded' }
-  /** The session has ended on the server, with the status it ended with, so the phone's copy is wiped. */
-  | { kind: 'ended'; status: string }
+  /**
+   * The session has ended on the server, with the status it ended with, so the phone's copy is
+   * wiped. Elsewhere when that status isn't the one the phone sent: abandoned on the web.
+   */
+  | { kind: 'ended'; status: string; elsewhere: boolean }
   /** Nothing was waiting to upload, and the session is still in progress on the server. */
   | { kind: 'nothing' }
   /** Kept on the phone to try again later, with how many finished Games are waiting. */

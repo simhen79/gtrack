@@ -105,11 +105,15 @@ export default function LivePracticeSession() {
             ? error.message
             : null,
       );
-      setConnection({ kind: 'offline', saved: result.pending });
+      setConnection({
+        kind: error instanceof SignedOut ? 'signedOut' : 'offline',
+        saved: result.pending,
+      });
       return;
     }
     if (behind.current && result.kind !== 'nothing') {
-      showToast.current({ variant: 'success', label: 'Scores uploaded' });
+      // At the bottom, so it doesn't cover End, the Session Item arrows or the ConnectionChip.
+      showToast.current({ variant: 'success', label: 'Scores uploaded', placement: 'bottom' });
     }
     behind.current = false;
     setRefused(null);
@@ -119,7 +123,7 @@ export default function LivePracticeSession() {
       // Ended with a status other than the phone's: abandoned on the web, even if the phone
       // had ended it too.
       const before = latest.current;
-      const elsewhere = before?.status !== result.status;
+      const { elsewhere } = result;
       setEnded(elsewhere ? 'elsewhere' : 'here');
       if (before && elsewhere) {
         latest.current = { ...before, status: 'abandoned' };
@@ -174,7 +178,7 @@ export default function LivePracticeSession() {
       app.remove();
     };
   }, [upload]);
-  const failing = connection.kind === 'offline';
+  const failing = connection.kind === 'offline' || connection.kind === 'signedOut';
   useEffect(() => {
     if (!failing) return;
     const timer = setInterval(upload, RETRY_MS);
@@ -273,6 +277,9 @@ export default function LivePracticeSession() {
             <Button.Label style={{ fontFamily: fonts.bold }}>End</Button.Label>
           </Button>
           <ItemCount index={index} count={state.items.length} onGo={go} />
+        </View>
+        {/* A row of its own, so its longest words fit on a narrow phone. */}
+        <View className="flex-row justify-end">
           <ConnectionChip connection={connection} onPress={() => setExplaining(true)} />
         </View>
 
@@ -331,6 +338,7 @@ export default function LivePracticeSession() {
         open={explaining}
         onOpenChange={setExplaining}
         onRetry={upload}
+        onSignIn={refresh}
       />
       <EndDialog
         open={ending}
