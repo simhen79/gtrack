@@ -58,13 +58,13 @@ function ScoreForm({ session, item, onClose }: { session: PracticeSessionData; i
                     <ConfirmName>{item.name}</ConfirmName> on {date}
                     {item.level !== null && `, Level ${item.level}`}, v{item.version}.
                 </p>
-                <TextField value={value} onChange={setValue} isInvalid={'score' in errors} autoFocus>
+                <TextField value={value} onChange={setValue} isInvalid={'score' in errors} validationBehavior="aria" autoFocus>
                     <Label>{timed ? 'Time (mm:ss)' : item.balls ? `Score (of ${item.balls} balls)` : 'Score'}</Label>
                     <Input inputMode={timed || item.score_entry === 'pad' ? 'text' : 'numeric'} className="text-[20px] font-extrabold tabular-nums" />
                     <FieldError>{errors.score}</FieldError>
                 </TextField>
                 {timed && (
-                    <TextField value={setbacks} onChange={setSetbacks} isInvalid={'setbacks' in errors}>
+                    <TextField value={setbacks} onChange={setSetbacks} isInvalid={'setbacks' in errors} validationBehavior="aria">
                         <Label>Setbacks</Label>
                         <Input inputMode="numeric" className="tabular-nums" />
                         <FieldError>{errors.setbacks}</FieldError>

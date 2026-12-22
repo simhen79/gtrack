@@ -78,7 +78,9 @@ export default function PracticeSessions({ practice_sessions: sessions, practice
             <PracticeDashboard dashboard={dashboard} timedGames={timed_games} />
             <div className="grid min-h-0 flex-1 grid-cols-[340px_1fr] gap-4">
                 <SessionList sessions={sessions} openId={open.id} />
-                <div className="overflow-y-auto rounded-[24px] bg-surface p-7">{detail}</div>
+                <div key={open.id} className="overflow-y-auto rounded-[24px] bg-surface p-7">
+                    {detail}
+                </div>
             </div>
         </div>
     );
