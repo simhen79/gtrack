@@ -24,11 +24,13 @@ final readonly class WeekSplit
      * @param  list<Split>  $visits  in the order given
      * @param  list<array{category: SgCategory, target: int, minutes: int}>  $shares  weakest first
      * @param  list<array{category: SgCategory, reason: string}>  $skips
+     * @param  list<list<array{category: SgCategory, reason: string}>>  $unavailable  each visit's SG Categories no Game fits, in their fixed order
      */
     public function __construct(
         public array $visits,
         public array $shares,
         public array $skips,
+        public array $unavailable,
     ) {}
 
     /**
@@ -128,6 +130,10 @@ final readonly class WeekSplit
                 'minutes' => $planned->where('category', $category)->sum('minutes'),
             ])->values()->all(),
             $skips,
+            array_map(fn (array $visit, array $allowed) => collect(SgCategory::cases())
+                ->reject(fn (SgCategory $category) => in_array($category, $allowed, true))
+                ->map(fn (SgCategory $category) => ['category' => $category, 'reason' => Split::reason($category, $visit['setup'])])
+                ->values()->all(), $visits, $allowed),
         );
     }
 

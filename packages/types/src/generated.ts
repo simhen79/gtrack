@@ -381,6 +381,7 @@ export type WeekSplitData = {
 visits: SessionCategoryData[][],
 shares: WeekShareData[],
 skips: SessionSkipData[],
+unavailable: SessionSkipData[][],
 };
 export type WeeklyPlanData = {
 id: string,

@@ -335,3 +335,19 @@ it('keeps a golfer\'s Weekly Plan from another golfer', function () {
         ->assertJsonValidationErrors(['visits.0.practice_ground_id' => 'Pick one of your Practice Grounds.']);
     expect(WeeklyPlan::withoutGlobalScopes()->sole()->updated_at->toIso8601String())->toBe($owner->updated_at->toIso8601String());
 });
+
+it('previews each visit\'s split live, with the SG Categories its Facilities can\'t serve and why', function () {
+    $golfer = golfer();
+    weekCatalogue();
+    weekRounds($golfer);
+    $ground = groundWith($golfer);
+
+    $this->actingAs($golfer)->postJson('/api/weekly-plans/preview', ['visits' => [plannedVisit($ground, 0, ['range_bay'], minutes: 35)]])
+        ->assertOk()
+        // Putting's half and Short Game's share move on to the next SG Category a visit can serve.
+        ->assertJsonPath('visits.0', [['sg_category' => 'approach', 'minutes' => 25], ['sg_category' => 'off_the_tee', 'minutes' => 5]])
+        ->assertJsonPath('unavailable.0', [
+            ['sg_category' => 'short_game', 'reason' => 'no chipping area or practice bunker today'],
+            ['sg_category' => 'putting', 'reason' => 'no putting green today'],
+        ]);
+});

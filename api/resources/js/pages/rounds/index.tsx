@@ -1,8 +1,9 @@
 import { Button, buttonVariants, Link } from '@heroui/react';
 import type { RoundStatsData, RoundSummaryData, SgBandData } from '@gtrack/types';
-import { Head } from '@inertiajs/react';
-import { useState, type ReactNode } from 'react';
+import { Head, usePage } from '@inertiajs/react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { DeleteRound } from '../../components/delete-round';
+import { PlanOfferModal } from '../../components/plan-offer';
 import { SgCategoryBadge, type SgCategoryKey } from '../../components/sg-category';
 import { SgValue } from '../../components/sg-value';
 import type { ShellProps } from '../../layouts/app-shell';
@@ -23,6 +24,15 @@ const WIDE = '(min-width: 64rem)';
  * The golfer's Rounds, newest first and grouped by month. At desktop width, the list
  * sits beside the selected Round; narrower, a Round opens straight into editing.
  */
+/** Saving a Round offers to plan the week from it, or to rebuild the Weekly Plan. */
+function RoundSavedOffer() {
+    const { flash } = usePage();
+    const [offer, setOffer] = useState(flash.plan_offer ?? null);
+    useEffect(() => setOffer(flash.plan_offer ?? null), [flash.plan_offer]);
+
+    return <PlanOfferModal offer={offer} onDismiss={() => setOffer(null)} />;
+}
+
 export default function Rounds({ rounds, sg_bands }: { rounds: RoundSummaryData[]; sg_bands: SgBandData[] }) {
     const wide = useMediaQuery(WIDE);
     const [selectedId, setSelectedId] = useState(rounds[0]?.id);
@@ -71,6 +81,7 @@ export default function Rounds({ rounds, sg_bands }: { rounds: RoundSummaryData[
     return (
         <>
             <Head title="Rounds" />
+            <RoundSavedOffer />
             {wide ? (
                 <div className="grid h-[calc(100vh-140px)] grid-cols-[360px_1fr] gap-4">
                     {/* The list scrolls inside the card's padding, so nothing shows above a sticky month or past the rounded corners. */}
