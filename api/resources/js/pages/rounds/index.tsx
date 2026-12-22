@@ -73,7 +73,10 @@ export default function Rounds({ rounds, sg_bands }: { rounds: RoundSummaryData[
             <Head title="Rounds" />
             {wide ? (
                 <div className="grid h-[calc(100vh-140px)] grid-cols-[360px_1fr] gap-4">
-                    <div className="flex flex-col gap-2 overflow-y-auto rounded-[24px] bg-surface p-3">{list}</div>
+                    {/* The list scrolls inside the card's padding, so nothing shows above a sticky month or past the rounded corners. */}
+                    <div className="flex min-h-0 rounded-[24px] bg-surface p-3">
+                        <div className="flex flex-1 flex-col gap-2 overflow-y-auto">{list}</div>
+                    </div>
                     <div className="overflow-y-auto rounded-[24px] bg-surface p-7">
                         <RoundDetail round={selected} sgBands={sg_bands} />
                     </div>
