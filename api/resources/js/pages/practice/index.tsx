@@ -79,7 +79,7 @@ function PlanView({ plan, today }: { plan: WeeklyPlanData; today: string }) {
                             </p>
                             <SplitBar split={session.categories} />
                             {day.state === 'lapsed' && (
-                                <Alert status="warning">
+                                <Alert status="default">
                                     <Alert.Indicator />
                                     <Alert.Content>
                                         <Alert.Title>This Practice Session lapsed</Alert.Title>
@@ -148,11 +148,11 @@ function PlannedItem({ item, levelNote }: { item: SessionItemData; levelNote?: s
 }
 
 /** The week's minutes for each SG Category against its share, weakest first. */
-function WeekTotals({ shares, notes }: { shares: WeekShareData[]; notes: string[] }) {
+function WeekTotals({ shares, notes, empty = 'Every visit has picked SG Categories.' }: { shares: WeekShareData[]; notes: string[]; empty?: string }) {
     return (
         <aside className="flex flex-col gap-3 self-start rounded-[24px] bg-surface p-6">
             <h3 className="text-[13px] font-bold text-muted">This week, weakest first</h3>
-            {shares.length === 0 && <p className="text-[13px] text-muted">Every visit has picked SG Categories.</p>}
+            {shares.length === 0 && <p className="text-[13px] text-muted">{empty}</p>}
             {shares.map(({ sg_category, target, minutes }) => (
                 <div key={sg_category} className="flex items-center justify-between gap-3">
                     <SgCategoryBadge category={sgCategoryKey(sg_category)} long />
@@ -285,13 +285,13 @@ function CreateView({ page, refusal }: { page: PracticePageData; refusal?: strin
                 <Alert.Content>
                     <Alert.Title>Add a Practice Ground first</Alert.Title>
                     <Alert.Description>Each planned visit is at one of your Practice Grounds, with the Facilities it has.</Alert.Description>
+                    <Link
+                        href="/practice-grounds/create"
+                        className={buttonVariants({ size: 'sm', variant: 'secondary', className: 'mt-2 self-start no-underline hover:no-underline' })}
+                    >
+                        Add a Practice Ground
+                    </Link>
                 </Alert.Content>
-                <Link
-                    href="/practice-grounds/create"
-                    className={buttonVariants({ size: 'sm', variant: 'secondary', className: 'no-underline hover:no-underline' })}
-                >
-                    Add a Practice Ground
-                </Link>
             </Alert>
         );
     }
@@ -343,6 +343,7 @@ function CreateView({ page, refusal }: { page: PracticePageData; refusal?: strin
                 </section>
                 <WeekTotals
                     shares={preview?.shares ?? []}
+                    empty={draft.length === 0 ? 'Add a visit to see how the week is shared out.' : preview ? undefined : 'Working it out…'}
                     notes={(preview?.skips ?? []).map((skip) => `${categoryName(skip.sg_category)} skipped: ${skip.reason}.`)}
                 />
             </div>

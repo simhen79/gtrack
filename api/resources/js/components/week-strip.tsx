@@ -30,7 +30,7 @@ export function WeekStrip({ days, today, open, onOpen }: { days: StripDay[]; tod
             disallowEmptySelection
             selectedKeys={[open]}
             onSelectionChange={(keys) => onOpen(String([...keys][0]))}
-            className="grid grid-cols-7 gap-1.5 rounded-[24px] bg-surface p-2 sm:gap-2 sm:p-3"
+            className="grid w-full grid-cols-7 gap-1.5 rounded-[24px] bg-surface p-2 sm:gap-2 sm:p-3"
         >
             {days.map(({ date, state, minutes }) => {
                 const outline = state === 'rest' || state === 'lapsed';
@@ -39,7 +39,7 @@ export function WeekStrip({ days, today, open, onOpen }: { days: StripDay[]; tod
                         key={date}
                         id={date}
                         aria-label={`${longDate(date)}, ${FOOT[state](minutes)}`}
-                        className={`flex h-[86px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-0 ${
+                        className={`flex h-[86px] w-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-[18px] px-0 ${
                             outline ? 'border border-border bg-transparent' : 'bg-surface-tertiary'
                         } data-[selected=true]:border-transparent data-[selected=true]:bg-highlight data-[selected=true]:text-highlight-foreground`}
                     >

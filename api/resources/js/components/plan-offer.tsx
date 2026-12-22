@@ -20,7 +20,8 @@ export function PlanOfferModal({ offer, refusal, onDismiss }: { offer: PlanOffer
     return (
         <Modal>
             <Modal.Backdrop isOpen={offer !== null} onOpenChange={(open) => !open && onDismiss()}>
-                <Modal.Container>
+                {/* Centred, so the "Round saved" toast at the foot of a phone screen never covers it. */}
+                <Modal.Container placement="center">
                     <Modal.Dialog className="sm:max-w-[460px]">
                         <Modal.Header>
                             <Modal.Heading>

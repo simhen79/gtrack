@@ -20,10 +20,6 @@ const SG_CATEGORIES: { field: 'sg_off_the_tee' | 'sg_approach' | 'sg_short_game'
 /** From here the list sits beside the selected Round's detail. */
 const WIDE = '(min-width: 64rem)';
 
-/**
- * The golfer's Rounds, newest first and grouped by month. At desktop width, the list
- * sits beside the selected Round; narrower, a Round opens straight into editing.
- */
 /** Saving a Round offers to plan the week from it, or to rebuild the Weekly Plan. */
 function RoundSavedOffer() {
     const { flash } = usePage();
@@ -33,6 +29,10 @@ function RoundSavedOffer() {
     return <PlanOfferModal offer={offer} onDismiss={() => setOffer(null)} />;
 }
 
+/**
+ * The golfer's Rounds, newest first and grouped by month. At desktop width, the list
+ * sits beside the selected Round; narrower, a Round opens straight into editing.
+ */
 export default function Rounds({ rounds, sg_bands }: { rounds: RoundSummaryData[]; sg_bands: SgBandData[] }) {
     const wide = useMediaQuery(WIDE);
     const [selectedId, setSelectedId] = useState(rounds[0]?.id);
