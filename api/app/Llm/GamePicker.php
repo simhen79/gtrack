@@ -26,8 +26,8 @@ use Throwable;
  * Picks a Practice Session's Games from the eligible set code produced. It sees SG Category
  * rankings, Levels, last-played dates and Focus labels, never raw stats, and can't change
  * difficulty: code still fits the picks to each block's time. Output naming a Game outside the
- * set gets one retry; a timeout, API error or refusal gets none. Either way the rules-based pick
- * runs instead, silently.
+ * set, or cut off or not in the shape asked for, gets one retry; a timeout, API error or refusal
+ * gets none. Either way the rules-based pick runs instead, silently.
  */
 #[MaxTokens(16_000)]
 #[Timeout(60)]
@@ -76,21 +76,25 @@ class GamePicker implements Agent, HasProviderOptions, HasStructuredOutput
                 return null;
             }
 
-            $picked = $response['game_ids'] ?? null;
-            if ($response->steps->last()?->finishReason === FinishReason::ContentFilter || ! is_array($picked)) {
-                // A refusal, or nothing in the shape asked for: no retry.
+            $finish = $response->steps->last()?->finishReason;
+            if ($finish === FinishReason::ContentFilter || ($response->structured === [] && $finish !== FinishReason::Length)) {
+                // A refusal, or an answer in prose rather than the shape asked for: no retry.
                 Usage::record($generation, LlmPurpose::PickGames, $response->usage, 'Refused');
 
                 return null;
             }
-            $outside = array_diff($picked, $ids);
-            if ($picked !== [] && $outside === []) {
+            $picked = $response['game_ids'] ?? null;
+            if (is_array($picked) && $picked !== [] && array_diff($picked, $ids) === []) {
                 Usage::record($generation, LlmPurpose::PickGames, $response->usage);
 
                 return array_values(array_unique($picked));
             }
-            // A Game outside the eligible set, or none at all: one retry.
-            Usage::record($generation, LlmPurpose::PickGames, $response->usage, $picked === [] ? 'Picked no Games' : 'Picked Games outside the eligible set');
+            // Output that fails the checks: cut off, not in the shape asked for, a Game outside the eligible set, or none at all. One retry.
+            Usage::record($generation, LlmPurpose::PickGames, $response->usage, match (true) {
+                ! is_array($picked) => 'Not in the shape asked for',
+                $picked === [] => 'Picked no Games',
+                default => 'Picked Games outside the eligible set',
+            });
         }
 
         return null;

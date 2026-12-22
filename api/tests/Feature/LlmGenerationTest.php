@@ -108,6 +108,18 @@ it('retries once when the LLM picks a Game outside the eligible set, then uses t
         ->and($session->json('ai_limit_reached'))->toBeFalse();
 });
 
+it('retries once when the LLM’s output isn’t in the shape asked for, then uses its pick', function () {
+    llmOn();
+    [$golfer, $ground] = llmGolfer();
+    GamePicker::fake([['games' => [gameId('Flag Three')]], ['game_ids' => [gameId('Flag Two'), gameId('Fairway Three')]]])->preventStrayPrompts();
+
+    $session = generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 30]));
+
+    GamePicker::assertPromptedTimes(2);
+    expect(gamesIn($session, 'approach'))->toBe(['Flag Two', 'Flag One'])
+        ->and(gamesIn($session, 'off_the_tee'))->toBe(['Fairway Three']);
+});
+
 it('uses the rules-based pick with no retry when picking times out, errors or is refused', function (Closure $failure) {
     llmOn();
     [$golfer, $ground] = llmGolfer();

@@ -29,12 +29,12 @@ export default function PracticeSession({ practice_session: session }: { practic
             </p>
 
             {session.ai_limit_reached && (
-                <Alert status="warning">
+                <Alert status="default">
                     <Alert.Indicator />
                     <Alert.Content>
                         <Alert.Title>AI limit reached</Alert.Title>
                         <Alert.Description>
-                            This month’s AI picks were used up, so this session’s Games were chosen from your SG Category rankings.
+                            This month’s AI picks were used up, so this Practice Session’s Games were chosen from your SG Category rankings.
                         </Alert.Description>
                     </Alert.Content>
                 </Alert>
