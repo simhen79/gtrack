@@ -14,6 +14,10 @@ use Illuminate\Validation\ValidationException;
  *
  * A visit with picked SG Categories covers only those, split as an Unplanned Session's would be,
  * and sits outside the shares: the other visits share the week as if it weren't there.
+ *
+ * A rebuild shares the whole week too: the days it keeps count as planned, and the rebuilt visits
+ * make up what the shares still need. An SG Category left out because every visit that could serve
+ * it already covers two is skipped with its reason, and its time stays with what those visits cover.
  */
 final readonly class WeekSplit
 {
@@ -36,10 +40,11 @@ final readonly class WeekSplit
     /**
      * @param  list<array{setup: Setup, picked: list<SgCategory>|null}>  $visits
      * @param  list<SgCategory>|null  $ranking  weakest first, or null with no Rounds
+     * @param  array<string, int>  $kept  the minutes each SG Category already has from the days a rebuild keeps, by value
      *
      * @throws ValidationException keyed by the visit when no Game fits it, or it picks an SG Category it can't serve
      */
-    public static function for(array $visits, ?array $ranking): self
+    public static function for(array $visits, ?array $ranking, array $kept = []): self
     {
         $order = $ranking ?? SgCategory::cases();
         $allowed = array_map(fn (array $visit) => self::allowed($visit['setup'], $order), $visits);
@@ -74,7 +79,12 @@ final readonly class WeekSplit
         if ($served !== []) {
             $served[count($served) - 1]['share'] += $carry;
         }
-        $targets = self::targets(array_sum(array_map(fn (int $index) => $budgets[$index], $automatic)), $served);
+        $budget = array_sum(array_map(fn (int $index) => $budgets[$index], $automatic));
+        $week = self::targets($budget + array_sum($kept), $served);
+        // The visits make up what each share still needs after the kept days, in proportion.
+        $targets = $kept === [] ? $week : self::targets($budget, collect($served)
+            ->map(fn (array $part) => ['category' => $part['category'], 'share' => max(0, $week[$part['category']->value] - ($kept[$part['category']->value] ?? 0))])
+            ->filter(fn (array $part) => $part['share'] > 0)->values()->all());
 
         // Fill the targets weakest first.
         $splits = array_fill(0, count($visits), []);
@@ -88,6 +98,9 @@ final readonly class WeekSplit
                     ->sortBy(fn (int $index) => [! isset($splits[$index][$category->value]), count($allowed[$index]), -$free[$index], $index])
                     ->first();
                 if ($index === null) {
+                    if (! collect($splits)->contains(fn (array $split) => isset($split[$category->value]))) {
+                        $skips[] = ['category' => $category, 'reason' => 'no planned visit has room for a third SG Category'];
+                    }
                     break;
                 }
                 $minutes = min($left, $free[$index]);
@@ -124,10 +137,10 @@ final readonly class WeekSplit
 
         return new self(
             $result,
-            collect($order)->filter(fn (SgCategory $category) => isset($targets[$category->value]))->map(fn (SgCategory $category) => [
+            collect($order)->filter(fn (SgCategory $category) => isset($week[$category->value]))->map(fn (SgCategory $category) => [
                 'category' => $category,
-                'target' => $targets[$category->value],
-                'minutes' => $planned->where('category', $category)->sum('minutes'),
+                'target' => $week[$category->value],
+                'minutes' => $planned->where('category', $category)->sum('minutes') + ($kept[$category->value] ?? 0),
             ])->values()->all(),
             $skips,
             array_map(fn (array $visit, array $allowed) => collect(SgCategory::cases())

@@ -40,7 +40,7 @@ class Generator
             throw ValidationException::withMessages(['facility_ids' => 'No Game in the Catalogue fits today’s Facilities.']);
         }
 
-        return DB::transaction(fn () => $this->build(
+        return DB::transaction(fn () => $this->fill(
             $replaced ?? new PracticeSession, $setup, $split, $eligible, Focus::current(), Rotation::current($avoid), ['date' => now()->toDateString()],
         ));
     }
@@ -51,7 +51,7 @@ class Generator
      * @param  Collection<int, Candidate>  $eligible
      * @param  array<string, mixed>  $attributes  the date, and the Weekly Plan for a planned session
      */
-    public function build(PracticeSession $session, Setup $setup, Split $split, Collection $eligible, Focus $focus, Rotation $rotation, array $attributes): PracticeSession
+    public function fill(PracticeSession $session, Setup $setup, Split $split, Collection $eligible, Focus $focus, Rotation $rotation, array $attributes): PracticeSession
     {
         $picks = $this->pick($setup, $split, $eligible, $rotation->withFocus($focus));
         $plainIds = $this->pick($setup, $split, $eligible, $rotation)->map(fn (Candidate $candidate) => $candidate->id());

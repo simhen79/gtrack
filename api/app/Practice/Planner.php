@@ -48,7 +48,7 @@ class Planner
     }
 
     /**
-     * Replaces the Session Items of the plan's unplayed sessions from the latest Rounds, as a week of just those visits.
+     * Replaces the Session Items of the plan's unplayed sessions from the latest Rounds, sharing the whole week.
      *
      * @return list<string> the dates rebuilt
      */
@@ -59,13 +59,12 @@ class Planner
             return [];
         }
         $visits = $sessions->map(fn (PracticeSession $session) => Visit::ofSession($session))->all();
-        $split = self::split($visits);
+        // The sessions it keeps, played or lapsed, count towards the week as they were planned.
+        $kept = $plan->sessions()->with('categories')->whereNotIn('id', $sessions->modelKeys())->whereNull('picked_sg_categories')->get()
+            ->flatMap->categories->groupBy(fn ($category) => $category->sg_category->value)->map->sum('minutes')->all();
+        $split = self::split($visits, $kept);
         DB::transaction(function () use ($plan, $visits, $sessions, $split) {
-            // The sessions it keeps count towards the week as they were planned.
-            $kept = $plan->sessions()->with('categories')->whereNotIn('id', $sessions->modelKeys())->whereNull('picked_sg_categories')->get()
-                ->flatMap->categories->groupBy(fn ($category) => $category->sg_category->value)->map->sum('minutes');
-            $targets = collect(self::targets($split))->mapWithKeys(fn (int $minutes, string $category) => [$category => $minutes + ($kept[$category] ?? 0)]);
-            $plan->update(['targets' => $kept->mapWithKeys(fn (int $minutes, string $category) => [$category => $minutes])->merge($targets)->all()]);
+            $plan->update(['targets' => self::targets($split)]);
             $this->fill($plan, $visits, $sessions->all(), $split);
         });
 
@@ -85,10 +84,13 @@ class Planner
             ->get();
     }
 
-    /** @param  list<Visit>  $visits */
-    public static function split(array $visits): WeekSplit
+    /**
+     * @param  list<Visit>  $visits
+     * @param  array<string, int>  $kept  each SG Category's minutes from the days a rebuild keeps
+     */
+    public static function split(array $visits, array $kept = []): WeekSplit
     {
-        return WeekSplit::for(array_map(fn (Visit $visit) => ['setup' => $visit->setup, 'picked' => $visit->picked], $visits), Ranking::current());
+        return WeekSplit::for(array_map(fn (Visit $visit) => ['setup' => $visit->setup, 'picked' => $visit->picked], $visits), Ranking::current(), $kept);
     }
 
     /** @return array<string, int> each SG Category's week target, weakest first */
@@ -112,7 +114,7 @@ class Planner
         $rotation = Rotation::current();
         // In date order, so each visit avoids the Games of the one before it.
         foreach (collect($visits)->sortBy(fn (Visit $visit) => $visit->date) as $index => $visit) {
-            $session = $this->generator->build($sessions[$index], $visit->setup, $split->visits[$index], Eligible::for($visit->setup), $focus, $rotation, [
+            $session = $this->generator->fill($sessions[$index], $visit->setup, $split->visits[$index], Eligible::for($visit->setup), $focus, $rotation, [
                 'weekly_plan_id' => $plan->id,
                 'date' => $visit->date,
                 'picked_sg_categories' => $visit->picked === null ? null : collect($visit->picked),

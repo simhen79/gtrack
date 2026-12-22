@@ -172,6 +172,46 @@ it('offers to rebuild an active plan when a Round is saved, and rebuilding repla
         ->and(itemNamesByDay($after)[now()->addDays(2)->toDateString()])->not->toBe(itemNamesByDay($before)[now()->addDays(2)->toDateString()]);
 });
 
+it('rebuilds the unplayed sessions to share the whole week, counting played and lapsed days as planned and keeping them', function () {
+    $golfer = golfer();
+    weekCatalogue();
+    weekRounds($golfer);
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+    // 3 × 55 minutes is 165, shared 85, 40, 25 and 15: Putting 55, then Putting 30 and Short Game 25, then Approach 40 and Off the Tee 15.
+    $this->postJson('/api/weekly-plans', ['visits' => [plannedVisit($ground, 0), plannedVisit($ground, 1), plannedVisit($ground, 3)]])->assertCreated();
+    $this->travelTo(now()->addDay());
+    $before = $this->getJson('/api/weekly-plan')->json('weekly_plan');
+
+    $this->postJson('/api/weekly-plan/rebuild')->assertOk();
+
+    // With the same Rounds, the lapsed day's Putting still counts towards the week, so the rebuilt days are split as before.
+    $after = $this->getJson('/api/weekly-plan')->json('weekly_plan');
+    expect($after['days'][0])->toBe($before['days'][0])
+        ->and($after['days'][0]['state'])->toBe('lapsed')
+        ->and($after['days'][1]['session']['categories'])->toBe([['sg_category' => 'putting', 'minutes' => 30], ['sg_category' => 'short_game', 'minutes' => 25]])
+        ->and($after['days'][3]['session']['categories'])->toBe([['sg_category' => 'approach', 'minutes' => 40], ['sg_category' => 'off_the_tee', 'minutes' => 15]])
+        ->and($after['shares'])->toBe([
+            ['sg_category' => 'putting', 'target' => 85, 'minutes' => 85],
+            ['sg_category' => 'approach', 'target' => 40, 'minutes' => 40],
+            ['sg_category' => 'short_game', 'target' => 25, 'minutes' => 25],
+            ['sg_category' => 'off_the_tee', 'target' => 15, 'minutes' => 15],
+        ]);
+});
+
+it('records the skip when the week\'s visits have no room left for an SG Category, at two a session', function () {
+    $golfer = golfer();
+    weekCatalogue();
+    weekRounds($golfer);
+    $ground = groundWith($golfer);
+
+    // 110 minutes shared 55, 30, 15 and 10 over two sessions of at most two SG Categories each: Off the Tee can't fit.
+    $this->actingAs($golfer)->postJson('/api/weekly-plans/preview', ['visits' => [plannedVisit($ground, 0), plannedVisit($ground, 3)]])
+        ->assertOk()
+        ->assertJsonPath('shares.3', ['sg_category' => 'off_the_tee', 'target' => 10, 'minutes' => 0])
+        ->assertJsonPath('skips', [['sg_category' => 'off_the_tee', 'reason' => 'no planned visit has room for a third SG Category']]);
+});
+
 it('offers a Weekly Plan when a Round is saved without one', function () {
     $this->actingAs(golfer())->followingRedirects()
         ->post('/rounds', roundFields(['new_baseline' => 'Scratch']))
