@@ -30,6 +30,10 @@ name: string,
 holes: number,
 par: number | null,
 };
+export type CurrentWeeklyPlanData = {
+weekly_plan: WeeklyPlanData | null,
+today: string,
+};
 export type CursorPaginatedDataCollection<TKey, TValue> = CursorPaginator<TKey, TValue>;
 export type CursorPaginator<TKey, TValue> = {
 data: TKey extends string ? Record<TKey, TValue> : TValue[],

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Data\CurrentWeeklyPlanData;
 use App\Data\WeeklyPlanData;
 use App\Data\WeekSplitData;
 use App\Http\Controllers\Controller;
@@ -14,12 +15,9 @@ use Illuminate\Validation\ValidationException;
 /** The golfer's Weekly Plan: the current one, the live split while planning, making one, and rebuilding it after a Round. */
 class WeeklyPlansController extends Controller
 {
-    /** The plan covering today, or null. */
-    public function show(): JsonResponse
+    public function show(): CurrentWeeklyPlanData
     {
-        $plan = WeeklyPlan::current();
-
-        return response()->json(['weekly_plan' => $plan ? WeeklyPlanData::fromPlan($plan) : null]);
+        return CurrentWeeklyPlanData::current();
     }
 
     /** Cheap enough to call as the visits change. */

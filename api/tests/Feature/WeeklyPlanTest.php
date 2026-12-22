@@ -327,7 +327,7 @@ it('keeps a golfer\'s Weekly Plan from another golfer', function () {
     // The plan endpoints read only the signed-in golfer's plan: the second golfer has none to see or rebuild.
     $owner = WeeklyPlan::withoutGlobalScopes()->sole();
     $ground = PracticeGround::withoutGlobalScopes()->sole();
-    $this->getJson('/api/weekly-plan')->assertOk()->assertExactJson(['weekly_plan' => null]);
+    $this->getJson('/api/weekly-plan')->assertOk()->assertExactJson(['weekly_plan' => null, 'today' => now()->toDateString()]);
     $this->get('/practice')->assertInertia(fn (Assert $page) => $page->where('page.weekly_plan', null)->where('page.practice_grounds', []));
     $this->postJson('/api/weekly-plan/rebuild')->assertUnprocessable()->assertJsonValidationErrors(['weekly_plan' => 'You have no Weekly Plan to rebuild.']);
     $this->postJson('/api/weekly-plans', ['visits' => [plannedVisit($ground, 0)]])
