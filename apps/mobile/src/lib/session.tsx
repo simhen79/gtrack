@@ -6,6 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { api, clearToken, getToken, setToken, SignedOut, webUrl } from './api';
 import { googleReturnUrl } from './google-return-url';
+import { forgetMe, whoIsSignedIn } from './me';
 
 type Session = {
   /** undefined while the stored token is being checked */
@@ -27,12 +28,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeData | null | undefined>(undefined);
 
   const loadMe = useCallback(async () => {
-    try {
-      setMe(await api<MeData>('/me'));
-    } catch (error) {
-      if (!(error instanceof SignedOut)) throw error;
-      setMe(null);
-    }
+    setMe(await whoIsSignedIn());
   }, []);
 
   useEffect(() => {
@@ -107,6 +103,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (!(error instanceof SignedOut)) throw error;
     }
     await clearToken();
+    await forgetMe();
     setMe(null);
   }, []);
 

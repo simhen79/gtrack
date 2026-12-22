@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
 import { AppState, View, type ColorValue } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Icon, type IconName } from '@/components/icons';
 import { TopRow } from '@/components/top-row';
+import { liveStore } from '@/lib/live-db';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
@@ -23,6 +25,16 @@ export default function TabsLayout() {
     });
     return () => subscription.remove();
   }, [refresh]);
+
+  // Opening the app carries on with a Practice Session left on the phone, with no timeout.
+  useEffect(() => {
+    liveStore()
+      .then((store) => store.resume())
+      .then((local) => {
+        if (local) router.push(`/live/${local.id}`);
+      })
+      .catch(() => {});
+  }, []);
 
   const [surface, separator, foreground, muted] = useCSSVariable([
     '--color-surface',

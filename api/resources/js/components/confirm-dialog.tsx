@@ -64,7 +64,7 @@ export function ConfirmDialog({
                         <AlertDialog.Body>
                             <p className="text-muted">{children}</p>
                         </AlertDialog.Body>
-                        <AlertDialog.Footer>
+                        <AlertDialog.Footer className="flex-wrap">
                             <Button slot="close" variant="tertiary">
                                 {keep}
                             </Button>

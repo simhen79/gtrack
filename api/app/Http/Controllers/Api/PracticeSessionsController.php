@@ -30,6 +30,7 @@ class PracticeSessionsController extends Controller
     public function snapshot(Request $request, PracticeSession $practiceSession, Upload $upload): PracticeSessionData
     {
         $snapshot = $request->validate([
+            'revision' => ['required', 'integer', 'min:0'],
             'status' => ['required', 'in:in_progress,completed,abandoned'],
             'items' => ['present', 'array'],
             'items.*.id' => ['required', 'string', 'distinct'],

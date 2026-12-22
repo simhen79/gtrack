@@ -113,11 +113,13 @@ export function ConnectionDialog({
   open,
   onOpenChange,
   onRetry,
+  onSignIn,
 }: {
   connection: Connection;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onRetry: () => void;
+  onSignIn: () => void;
 }) {
   return (
     <Dialog isOpen={open} onOpenChange={onOpenChange}>
@@ -135,6 +137,16 @@ export function ConnectionDialog({
                 }}
               >
                 <Button.Label>Try again</Button.Label>
+              </Button>
+            )}
+            {connection.kind === 'signedOut' && (
+              <Button
+                onPress={() => {
+                  onOpenChange(false);
+                  onSignIn();
+                }}
+              >
+                <Button.Label>Sign in again</Button.Label>
               </Button>
             )}
             <Button variant="tertiary" onPress={() => onOpenChange(false)}>

@@ -172,10 +172,6 @@ export function next(state: LiveSession, now: Date): LiveSession {
 /** Ends early: finished Games keep their scores, and an unfinished one counts as played. */
 export const end = (state: LiveSession): LiveSession => ({ ...state, status: 'abandoned' });
 
-/** Finished Games, whose scores the server keeps. */
-export const scored = (state: LiveSession) =>
-  state.progress.filter((progress) => progress.score !== null).length;
-
 /** The whole state as the server takes it, keyed by Session Item: the same twice changes nothing. */
 export function snapshot(state: LiveSession) {
   return {
@@ -187,9 +183,12 @@ export function snapshot(state: LiveSession) {
         id: item.id,
         started_at: progress.startedAt,
         score: progress.score,
-        setbacks:
-          item.score_entry === 'timer' && progress.score !== null ? progress.setbacks.length : null,
+        setbacks: setbacksFor(item, progress),
         played_at: progress.playedAt,
       })),
   };
 }
+
+/** A timed Game's setbacks go up with its time; other Games have none. */
+export const setbacksFor = (item: SessionItemData, progress: ItemProgress) =>
+  item.score_entry === 'timer' && progress.score !== null ? progress.setbacks.length : null;

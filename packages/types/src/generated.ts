@@ -115,6 +115,11 @@ published_at: string | null,
 retired_at: string | null,
 replaced_at: string | null,
 };
+export type InProgressSessionData = {
+id: string,
+date: string,
+practice_ground_name: string,
+};
 export type LengthAwarePaginator<TKey, TValue> = {
 data: TKey extends string ? Record<TKey, TValue> : TValue[],
 links: {
@@ -177,6 +182,7 @@ categories: SessionCategoryData[],
 skips: SessionSkipData[],
 focuses: SessionFocusData[],
 items: SessionItemData[],
+snapshot_revision: number,
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
 export type Role = 'admin' | 'golfer';

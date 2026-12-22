@@ -23,6 +23,7 @@ import {
 } from '@/components/practice/parts';
 import { SetupSheet, type Setup } from '@/components/practice/setup-sheet';
 import { Invalid, Offline } from '@/lib/api';
+import { liveStore } from '@/lib/live-db';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
@@ -74,6 +75,15 @@ export default function Practice() {
     setProblem(null);
     setGenerating(true);
     try {
+      // A Practice Session left on the phone, in progress or not yet uploaded, is carried on
+      // even offline, and no new one starts until its final upload is confirmed.
+      const local = await (await liveStore()).resume();
+      if (local) {
+        setInProgress(local.id);
+        setSession(null);
+        setGenerating(false);
+        return;
+      }
       const [loaded, last] = await Promise.all([
         call<PracticeGroundsData>('/practice-grounds'),
         call<UnplannedSetupData>('/unplanned-sessions/setup'),

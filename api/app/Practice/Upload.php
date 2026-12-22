@@ -15,12 +15,13 @@ use Illuminate\Validation\ValidationException;
  * The phone's whole live state for a Practice Session, saved in one transaction: when each
  * Session Item was opened, each finished Game's final score, and whether the session is over.
  * Scores are keyed by Session Item, so the same upload twice changes nothing the second time.
- * Once the session has ended, an upload changes nothing.
+ * Once the session has ended, or when an upload's snapshot revision is older than the one the
+ * session holds (a slow upload overtaken by a newer one), an upload changes nothing.
  */
 class Upload
 {
     /**
-     * @param  array{status: string, items: list<array{id: string, started_at: ?string, score: ?int, setbacks: ?int, played_at: ?string}>}  $snapshot
+     * @param  array{revision: int, status: string, items: list<array{id: string, started_at: ?string, score: ?int, setbacks: ?int, played_at: ?string}>}  $snapshot
      *
      * @throws ValidationException when it can't be saved, and then nothing is
      */
@@ -28,7 +29,7 @@ class Upload
     {
         DB::transaction(function () use ($session, $snapshot) {
             $session = PracticeSession::lockForUpdate()->findOrFail($session->id);
-            if ($session->status !== PracticeSessionStatus::InProgress) {
+            if ($session->status !== PracticeSessionStatus::InProgress || $snapshot['revision'] < $session->snapshot_revision) {
                 return;
             }
             $items = $session->items()->with('score', 'gameVersion')->get()->keyBy('id');
@@ -44,7 +45,7 @@ class Upload
                     throw ValidationException::withMessages(['status' => "Finish {$unfinished->gameVersion->name} first, or end the Practice Session early."]);
                 }
             }
-            $session->update(['status' => $status]);
+            $session->update(['status' => $status, 'snapshot_revision' => $snapshot['revision']]);
         });
     }
 

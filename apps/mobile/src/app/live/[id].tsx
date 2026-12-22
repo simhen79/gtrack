@@ -1,8 +1,9 @@
 import type { PracticeSessionData, SessionItemData } from '@gtrack/types';
-import { Button, Spinner } from 'heroui-native';
+import * as Network from 'expo-network';
+import { Button, Spinner, useToast } from 'heroui-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, Text, View } from 'react-native';
+import { AppState, BackHandler, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
@@ -10,7 +11,8 @@ import { ConnectionChip, type Connection } from '@/components/live/connection-ch
 import { ConnectionDialog, EndDialog, RulesDialog } from '@/components/live/dialogs';
 import { clock, ScoringArea, type Scoring } from '@/components/live/scoring';
 import { CategoryBadge } from '@/components/practice/parts';
-import { Offline } from '@/lib/api';
+import { Offline, SignedOut } from '@/lib/api';
+import { liveStore } from '@/lib/live-db';
 import {
   backOneHole,
   begin,
@@ -22,31 +24,40 @@ import {
   next,
   open,
   pad,
-  scored,
   snapshot,
   startClock,
   undo,
   type ItemProgress,
   type LiveSession,
 } from '@/lib/live-session';
+import type { LiveStore } from '@/lib/live-store';
 import { useSession } from '@/lib/session';
 import { fonts, setRangeTheme } from '@/lib/theme';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
 
+/** How often an upload that failed is tried again, besides on reconnecting. */
+const RETRY_MS = 30_000;
+
 /**
- * The live Practice Session: one Session Item at a time on the Range theme. Every tap goes
- * through the live-session store; whenever what the server keeps changes (an item opened, a
- * Game finished, the session ended) the whole state is uploaded.
+ * The live Practice Session: one Session Item at a time on the Range theme. Every tap is saved
+ * on the phone, so the session survives a dropped connection and the app being killed, and
+ * opening it again carries on where it was. Whenever what the server keeps changes (an item
+ * opened, a Game finished, the session ended) the whole state is uploaded, and again on
+ * reconnecting, until the server confirms it.
  */
 export default function LivePracticeSession() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { call } = useSession();
+  const { call, refresh } = useSession();
+  const { toast } = useToast();
   const insets = useSafeAreaInsets();
   const [state, setState] = useState<LiveSession | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [connection, setConnection] = useState<Connection>({ kind: 'online' });
   const [refused, setRefused] = useState<string | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+  // The server confirmed the final upload (or the session was abandoned on the web).
+  const [ended, setEnded] = useState<'here' | 'elsewhere' | null>(null);
   const [rules, setRules] = useState(false);
   const [ending, setEnding] = useState(false);
   const [explaining, setExplaining] = useState(false);
@@ -54,10 +65,14 @@ export default function LivePracticeSession() {
   const [leftPartWay, setLeftPartWay] = useState<string[]>([]);
 
   const latest = useRef<LiveSession | null>(null);
-  // How many scores the server holds, for "Offline · N scores saved".
-  const confirmed = useRef(0);
-  const uploading = useRef(false);
-  const uploadAgain = useRef(false);
+  const store = useRef<LiveStore | null>(null);
+  // An upload failed, so the next one that gets through says the scores caught up.
+  const behind = useRef(false);
+  // HeroUI's show changes with every toast shown: a ref keeps upload, and so load, steady.
+  const showToast = useRef(toast.show);
+  useEffect(() => {
+    showToast.current = toast.show;
+  }, [toast]);
 
   useEffect(() => {
     setRangeTheme(true);
@@ -74,44 +89,71 @@ export default function LivePracticeSession() {
   }, [inProgress]);
 
   const upload = useCallback(async () => {
-    const current = latest.current;
-    if (!current) return;
-    if (uploading.current) {
-      uploadAgain.current = true;
+    const live = store.current;
+    if (!live) return;
+    setConnection((now) => (now.kind === 'online' ? now : { kind: 'uploading', sent: 1, of: 1 }));
+    const result = await live.sync();
+    if (result.kind === 'failed') {
+      // Nothing is lost: the store keeps it all and the next upload sends the whole state again.
+      const { error } = result;
+      behind.current = true;
+      setSignedOut(error instanceof SignedOut);
+      setRefused(
+        error instanceof Offline || error instanceof SignedOut
+          ? null
+          : error instanceof Error
+            ? error.message
+            : null,
+      );
+      setConnection({
+        kind: error instanceof SignedOut ? 'signedOut' : 'offline',
+        saved: result.pending,
+      });
       return;
     }
-    uploading.current = true;
-    setConnection({ kind: 'uploading', sent: 1, of: 1 });
-    try {
-      await call(`/practice-sessions/${current.id}/snapshot`, {
-        method: 'PUT',
-        body: snapshot(current),
-      });
-      confirmed.current = scored(current);
-      setRefused(null);
-      setConnection({ kind: 'online' });
-    } catch (error) {
-      if (!(error instanceof Offline)) setRefused(error instanceof Error ? error.message : null);
-      // Nothing is lost: the next upload sends the whole state again.
-      setConnection({ kind: 'offline', saved: scored(current) - confirmed.current });
-    } finally {
-      uploading.current = false;
-      if (uploadAgain.current) {
-        uploadAgain.current = false;
-        upload();
+    if (behind.current && result.kind !== 'nothing') {
+      // At the bottom, so it doesn't cover End, the Session Item arrows or the ConnectionChip.
+      showToast.current({ variant: 'success', label: 'Scores uploaded', placement: 'bottom' });
+    }
+    behind.current = false;
+    setRefused(null);
+    setSignedOut(false);
+    setConnection({ kind: 'online' });
+    if (result.kind === 'ended') {
+      // Ended with a status other than the phone's: abandoned on the web, even if the phone
+      // had ended it too.
+      const before = latest.current;
+      const { elsewhere } = result;
+      setEnded(elsewhere ? 'elsewhere' : 'here');
+      if (before && elsewhere) {
+        latest.current = { ...before, status: 'abandoned' };
+        setState(latest.current);
       }
     }
-  }, [call]);
+  }, []);
 
   const load = useCallback(async () => {
     setLoadFailed(false);
     try {
-      const session = await call<PracticeSessionData>(`/practice-sessions/${id}`);
-      const live = begin(session, new Date());
-      latest.current = live;
-      confirmed.current = scored(live);
-      setState(live);
-      // Opening the first Session Item marks it played.
+      const live = await liveStore();
+      store.current = live;
+      // The phone's own copy wins: it may hold scores the server hasn't had yet.
+      const local = await live.resume();
+      if (local && local.id !== id) {
+        router.replace(`/live/${local.id}`);
+        return;
+      }
+      const resumed =
+        local ??
+        (await live.begin(await call<PracticeSessionData>(`/practice-sessions/${id}`), new Date()));
+      latest.current = resumed;
+      setState(resumed);
+      setLeftPartWay(
+        resumed.items
+          .filter((_, at) => !resumed.progress[at].done && hasProgress(resumed.progress[at]))
+          .map((item) => item.id),
+      );
+      // Opening the first Session Item marks it played, and anything left from before goes up.
       upload();
     } catch {
       setLoadFailed(true);
@@ -121,6 +163,27 @@ export default function LivePracticeSession() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // Uploads catch up on reconnecting, on coming back to the app, and every so often while
+  // they're failing, such as after a 401.
+  useEffect(() => {
+    const network = Network.addNetworkStateListener(({ isConnected, isInternetReachable }) => {
+      if (isConnected && isInternetReachable !== false) upload();
+    });
+    const app = AppState.addEventListener('change', (next) => {
+      if (next === 'active') upload();
+    });
+    return () => {
+      network.remove();
+      app.remove();
+    };
+  }, [upload]);
+  const failing = connection.kind === 'offline' || connection.kind === 'signedOut';
+  useEffect(() => {
+    if (!failing) return;
+    const timer = setInterval(upload, RETRY_MS);
+    return () => clearInterval(timer);
+  }, [failing, upload]);
 
   /** Applies a change from the store, uploading when it changes what the server keeps. */
   const act = useCallback(
@@ -136,6 +199,8 @@ export default function LivePracticeSession() {
       }
       latest.current = after;
       setState(after);
+      // Saved on every tap, so killing the app loses nothing.
+      store.current?.save(after);
       if (JSON.stringify(snapshot(after)) !== JSON.stringify(snapshot(before))) upload();
     },
     [upload],
@@ -171,8 +236,11 @@ export default function LivePracticeSession() {
       <Summary
         state={state}
         connection={connection}
+        ended={ended}
         refused={refused}
+        signedOut={signedOut}
         onRetry={upload}
+        onSignIn={refresh}
         insetTop={insets.top}
         insetBottom={insets.bottom}
       />
@@ -209,6 +277,9 @@ export default function LivePracticeSession() {
             <Button.Label style={{ fontFamily: fonts.bold }}>End</Button.Label>
           </Button>
           <ItemCount index={index} count={state.items.length} onGo={go} />
+        </View>
+        {/* A row of its own, so its longest words fit on a narrow phone. */}
+        <View className="flex-row justify-end">
           <ConnectionChip connection={connection} onPress={() => setExplaining(true)} />
         </View>
 
@@ -267,6 +338,7 @@ export default function LivePracticeSession() {
         open={explaining}
         onOpenChange={setExplaining}
         onRetry={upload}
+        onSignIn={refresh}
       />
       <EndDialog
         open={ending}
@@ -333,23 +405,33 @@ function ItemCount({
   );
 }
 
-/** After the last Session Item, or after ending early: each Game's score, and whether it's uploaded. */
+/**
+ * After the last Session Item, or after ending early: each Game's score, and whether it's
+ * uploaded. The golfer leaves once the final upload is confirmed; until then the scores stay on
+ * the phone and a new Practice Session can't start.
+ */
 function Summary({
   state,
   connection,
+  ended,
   refused,
+  signedOut,
   onRetry,
+  onSignIn,
   insetTop,
   insetBottom,
 }: {
   state: LiveSession;
   connection: Connection;
+  ended: 'here' | 'elsewhere' | null;
   refused: string | null;
+  signedOut: boolean;
   onRetry: () => void;
+  onSignIn: () => void;
   insetTop: number;
   insetBottom: number;
 }) {
-  const uploaded = connection.kind === 'online';
+  const uploaded = ended !== null;
   const games = state.items
     .map((item, index) => ({ item, progress: state.progress[index] }))
     .filter(({ item }) => item.kind === 'game');
@@ -392,17 +474,28 @@ function Summary({
         ))}
       </View>
       <View className="mt-auto gap-3">
+        {ended === 'elsewhere' && (
+          <Text className="text-[15px] text-foreground" style={{ fontFamily: fonts.body }}>
+            This Practice Session was abandoned on the web. Scores uploaded before then are kept.
+          </Text>
+        )}
         {!uploaded && (
           <Text className="text-[15px] text-foreground" style={{ fontFamily: fonts.body }}>
             {connection.kind === 'uploading'
               ? 'Uploading your scores…'
-              : (refused ??
-                'Your scores aren’t uploaded yet. Check you’re online, then try again.')}
+              : signedOut
+                ? 'Sign in again to upload your scores. They’re kept on this phone until then.'
+                : (refused ??
+                  'Your scores aren’t uploaded yet. They’re kept on this phone: check you’re online, then try again.')}
           </Text>
         )}
         {uploaded ? (
           <Button onPress={() => router.back()}>
             <Button.Label style={{ fontFamily: fonts.extraBold }}>Back to Practice</Button.Label>
+          </Button>
+        ) : signedOut ? (
+          <Button onPress={onSignIn}>
+            <Button.Label style={{ fontFamily: fonts.extraBold }}>Sign in again</Button.Label>
           </Button>
         ) : (
           <Button isDisabled={connection.kind === 'uploading'} onPress={onRetry}>
