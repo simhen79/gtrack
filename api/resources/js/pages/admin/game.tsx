@@ -758,7 +758,7 @@ function Pick({ label, value, options, onChange }: { label: string; value: strin
                 onSelectionChange={(keys) => onChange(String([...keys][0]))}
             >
                 {options.map(([id, text]) => (
-                    <ToggleButton key={id} id={id} className={SELECTED_SEGMENT}>
+                    <ToggleButton key={id} id={id} className={`px-3 sm:px-4 ${SELECTED_SEGMENT}`}>
                         {text}
                     </ToggleButton>
                 ))}
