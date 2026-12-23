@@ -3,6 +3,7 @@
 use App\Data\MeData;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\EmailCodeController;
+use App\Http\Controllers\Api\GenerationsController;
 use App\Http\Controllers\Api\GoogleController;
 use App\Http\Controllers\Api\PracticeGroundsController;
 use App\Http\Controllers\Api\PracticeSessionsController;
@@ -28,6 +29,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/unplanned-sessions/setup', [UnplannedSessionsController::class, 'setup']);
     Route::get('/unplanned-sessions/split', [UnplannedSessionsController::class, 'split']);
     Route::post('/unplanned-sessions', [UnplannedSessionsController::class, 'store']);
+    Route::get('/generations/{generation}', [GenerationsController::class, 'show']);
     Route::get('/weekly-plan', [WeeklyPlansController::class, 'show']);
     Route::post('/weekly-plan/rebuild', [WeeklyPlansController::class, 'rebuild']);
     Route::post('/weekly-plans/preview', [WeeklyPlansController::class, 'preview']);

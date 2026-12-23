@@ -2,6 +2,7 @@
 
 namespace App\Practice;
 
+use App\Data\SessionFocusData;
 use App\Enums\MissDirection;
 use App\Enums\SgCategory;
 use App\Models\DistanceGroup;
@@ -109,6 +110,16 @@ final readonly class Focus
     public function miss(SgCategory $category): ?MissDirection
     {
         return $this->misses[$category->value] ?? null;
+    }
+
+    /** The Focus labels the LLM sees, such as "150 m+" and "left miss", or null with none. */
+    public function label(SgCategory $category): ?string
+    {
+        $group = $this->distanceGroup($category);
+        $miss = $this->miss($category);
+        $labels = array_filter([$group === null ? null : SessionFocusData::distance($group), $miss === null ? null : "{$miss->value} miss"]);
+
+        return $labels === [] ? null : implode(', ', $labels);
     }
 
     /** Whether a Drill or Game works in its SG Category's distance Focus. */

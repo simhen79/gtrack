@@ -44,7 +44,10 @@ class SessionItemData extends Data
         /** A Game's rules at its Level, or a Drill's setup. */
         public ?string $wording,
         public ?string $scoring,
-        /** The one line saying Focus changed the pick, such as "Picked for your 150 m+ Approach". */
+        /**
+         * The one line saying Focus changed the pick, such as "Picked for your 150 m+ Approach",
+         * or that its Variation was written for the golfer's miss, such as "Worded for your left miss".
+         */
         public ?string $focus,
         /** How the golfer scores a Game on the phone; null for the warm-up and Drills. */
         public ?ScoreEntry $score_entry,
@@ -86,13 +89,15 @@ class SessionItemData extends Data
             $version?->score_better,
             match (true) {
                 $version === null => $item->drill?->setup,
-                $planned => $levels->wording($version),
+                $planned => $levels->wording($version, $item->variation),
                 default => $item->wording,
             },
             $version?->scoring,
-            $group !== null && $item->picked_for_focus
-                ? 'Picked for your '.SessionFocusData::distance($group).' '.$item->sg_category->label()
-                : null,
+            match (true) {
+                $group !== null && $item->picked_for_focus => 'Picked for your '.SessionFocusData::distance($group).' '.$item->sg_category->label(),
+                $focus?->miss_direction !== null && $item->variation?->game_version_id === $version?->id && $item->variation?->miss_direction === $focus->miss_direction->value => "Worded for your {$focus->miss_direction->value} miss",
+                default => null,
+            },
             $version?->score_entry,
             $version?->padValues->pluck('value')->all() ?? [],
             $item->started_at?->toIso8601String(),

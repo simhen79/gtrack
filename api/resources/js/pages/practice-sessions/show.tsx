@@ -28,6 +28,17 @@ export default function PracticeSession({ practice_session: session }: { practic
                 {date} at {session.practice_ground_name} · {session.minutes} minutes
             </p>
 
+            {session.ai_limit_reached && (
+                <Alert status="default">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                        <Alert.Title>AI limit reached</Alert.Title>
+                        <Alert.Description>
+                            This month’s AI picks were used up, so this Practice Session’s Games were chosen from your SG Category rankings.
+                        </Alert.Description>
+                    </Alert.Content>
+                </Alert>
+            )}
             {inProgress && (
                 <Alert status="warning">
                     <Alert.Indicator />

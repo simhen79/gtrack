@@ -119,6 +119,14 @@ published_at: string | null,
 retired_at: string | null,
 replaced_at: string | null,
 };
+export type GenerationData = {
+id: string,
+status: GenerationStatus,
+practice_session_id: string | null,
+practice_session: PracticeSessionData | null,
+error: string | null,
+};
+export type GenerationStatus = 'pending' | 'running' | 'completed' | 'failed';
 export type InProgressSessionData = {
 id: string,
 date: string,
@@ -146,6 +154,30 @@ to: number | null,
 },
 };
 export type LengthAwarePaginatorInterface<TKey, TValue> = LengthAwarePaginator<TKey, TValue>;
+export type LlmCallData = {
+golfer: string,
+purpose: LlmPurpose,
+model: string,
+uncached_input_tokens: number,
+output_tokens: number,
+cache_read_tokens: number,
+cache_write_tokens: number,
+cost: string,
+month: string,
+failed: boolean,
+};
+export type LlmPurpose = 'pick_games' | 'write_variations';
+export type LlmUsageGolferData = {
+id: string,
+email: string,
+cap: string,
+month_cost: string,
+month_calls: number,
+month_uncached_input_tokens: number,
+month_output_tokens: number,
+month_cache_read_tokens: number,
+month_cache_write_tokens: number,
+};
 export type MeData = {
 id: string,
 email: string,
@@ -201,6 +233,7 @@ skips: SessionSkipData[],
 focuses: SessionFocusData[],
 items: SessionItemData[],
 snapshot_revision: number,
+ai_limit_reached: boolean,
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
 export type Role = 'admin' | 'golfer';

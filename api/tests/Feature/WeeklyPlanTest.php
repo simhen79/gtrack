@@ -282,8 +282,8 @@ it('leaves the plan unchanged when an Unplanned Session is played during it', fu
     $this->postJson('/api/weekly-plans', ['visits' => [plannedVisit($ground, 0), plannedVisit($ground, 2)]])->assertCreated();
     $before = $this->getJson('/api/weekly-plan')->json();
 
-    $unplanned = $this->postJson('/api/unplanned-sessions', setupFor($ground))->assertCreated()->assertJsonPath('weekly_plan_id', null)->json('id');
-    $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 45]))->assertCreated()->assertJsonPath('id', $unplanned);
+    $unplanned = generateSession($this, setupFor($ground))->assertOk()->assertJsonPath('weekly_plan_id', null)->json('id');
+    generateSession($this, setupFor($ground, ['minutes' => 45]))->assertOk()->assertJsonPath('id', $unplanned);
     playEarlyEnd($unplanned);
 
     expect($this->getJson('/api/weekly-plan')->json())->toBe($before);
@@ -295,7 +295,7 @@ it('keeps offering the last Unplanned Session\'s setup after a Weekly Plan is ma
     weekRounds($golfer);
     $ground = groundWith($golfer);
     $this->actingAs($golfer);
-    $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 45, 'facility_ids' => [facilityId('range_bay')]]))->assertCreated();
+    generateSession($this, setupFor($ground, ['minutes' => 45, 'facility_ids' => [facilityId('range_bay')]]))->assertOk();
     $this->travelTo(now()->addMinute());
 
     $this->postJson('/api/weekly-plans', ['visits' => [plannedVisit($ground, 0, minutes: 90)]])->assertCreated();

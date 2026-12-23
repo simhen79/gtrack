@@ -24,6 +24,8 @@ class UnplannedSetupRequest extends FormRequest
             'facility_ids' => ['required', 'array', 'min:1'],
             'facility_ids.*' => ['distinct', 'uuid'],
             'ball_cap' => ['nullable', 'integer', 'between:1,500'],
+            // Generating needs the phone's id for the request, so a repeat finds the same Generation.
+            'request_id' => [$this->isMethod('post') ? 'required' : 'nullable', 'uuid'],
         ];
     }
 
@@ -68,6 +70,21 @@ class UnplannedSetupRequest extends FormRequest
             'practice_ground_id' => 'Practice Ground',
             'facility_ids' => 'Facilities',
             'ball_cap' => 'range ball cap',
+        ];
+    }
+
+    /**
+     * What a Generation keeps to make the setup again in its job.
+     *
+     * @return array{practice_ground_id: string, minutes: int, facility_ids: list<string>, ball_cap: int|null}
+     */
+    public function generationInput(): array
+    {
+        return [
+            'practice_ground_id' => $this->ground->id,
+            'minutes' => $this->integer('minutes'),
+            'facility_ids' => array_values($this->input('facility_ids')),
+            'ball_cap' => $this->filled('ball_cap') ? $this->integer('ball_cap') : null,
         ];
     }
 

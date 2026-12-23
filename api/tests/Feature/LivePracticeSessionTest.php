@@ -36,7 +36,7 @@ it('uploads a timed Game\'s time in seconds with its setbacks', function () {
     catalogueGame('Return Putt 18', 'putting', ['score_entry' => 'timer', 'score_better' => 'lower', 'balls' => null, 'estimated_minutes' => 25], levels: false);
     $ground = groundWith($golfer, ['putting_green']);
     $this->actingAs($golfer);
-    $id = $this->postJson('/api/unplanned-sessions', setupFor($ground, ['minutes' => 30]))->json('id');
+    $id = generateSession($this, setupFor($ground, ['minutes' => 30]))->json('id');
     $this->postJson("/api/practice-sessions/{$id}/start")->assertOk();
     $timed = liveItem($id, 'Return Putt 18');
 
@@ -154,7 +154,7 @@ it('refuses a Session Item from another Practice Session, a score for the warm-u
     $flag = liveItem($id, 'Flag A');
     $this->putJson("/api/practice-sessions/{$id}/snapshot", ['revision' => 1, 'status' => 'abandoned', 'items' => []])->assertOk();
     app(CurrentGolfer::class)->set($golfer);
-    $other = $this->postJson('/api/unplanned-sessions', setupFor(PracticeGround::first(), ['minutes' => 20]))->json('id');
+    $other = generateSession($this, setupFor(PracticeGround::first(), ['minutes' => 20]))->json('id');
     $this->postJson("/api/practice-sessions/{$other}/start")->assertOk();
 
     $this->putJson("/api/practice-sessions/{$other}/snapshot", ['revision' => 1, 'status' => 'in_progress', 'items' => [itemUpload($flag, score: 7)]])

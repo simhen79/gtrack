@@ -26,6 +26,16 @@ final readonly class Setup
         return new self($ground, $minutes, Facility::whereIn('id', $facilityIds)->orderBy('position')->get(), $ballCap);
     }
 
+    /**
+     * The setup a Generation kept from its request.
+     *
+     * @param  array{practice_ground_id: string, minutes: int, facility_ids: list<string>, ball_cap: int|null}  $input
+     */
+    public static function ofInput(array $input): self
+    {
+        return self::of(PracticeGround::with(PracticeGround::WITH)->findOrFail($input['practice_ground_id']), $input['minutes'], $input['facility_ids'], $input['ball_cap']);
+    }
+
     public static function ofSession(PracticeSession $session): self
     {
         return new self($session->practiceGround->load(PracticeGround::WITH), $session->minutes, $session->facilities, $session->ball_cap);

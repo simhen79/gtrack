@@ -20,8 +20,10 @@ import {
   SplitBar,
   SplitNotes,
 } from '@/components/practice/parts';
+import { AiLimitReached } from '@/components/practice/ai-limit-reached';
 import { SetupSheet, type Setup } from '@/components/practice/setup-sheet';
 import { Invalid, Offline } from '@/lib/api';
+import { generateSession, resumeGeneration } from '@/lib/generation';
 import { liveStore } from '@/lib/live-db';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
@@ -58,9 +60,7 @@ export default function PractiseNow() {
       setGenerating(true);
       setProblem(null);
       try {
-        setSession(
-          await call<PracticeSessionData>('/unplanned-sessions', { method: 'POST', body: next }),
-        );
+        setSession(await generateSession(call, next));
       } catch (error) {
         setProblem(problemOf(error));
       } finally {
@@ -108,6 +108,13 @@ export default function PractiseNow() {
       };
       setNoGround(false);
       setSetup(first);
+      // A Generation left running when the app closed: show its result rather than generate again.
+      const resumed = await resumeGeneration(call);
+      if (resumed) {
+        setSession(resumed);
+        setGenerating(false);
+        return;
+      }
       await generate(first);
     } catch (error) {
       setProblem(problemOf(error));
@@ -308,6 +315,7 @@ export default function PractiseNow() {
                 ))}
               </View>
               <SplitNotes skips={session.skips} ballCap={session.ball_cap} />
+              {session.ai_limit_reached && <AiLimitReached />}
             </View>
 
             {stations.map((station, index) => (
