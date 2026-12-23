@@ -12,6 +12,7 @@ use App\Models\GameVersion;
 use App\Models\LlmCall;
 use App\Models\PracticeGround;
 use App\Models\Round;
+use App\Models\Setting;
 use App\Models\User;
 use App\Notifications\SignInCode;
 use Illuminate\Database\Eloquent\Model;
@@ -503,4 +504,74 @@ function spent(User $golfer, string $month, string $cost): void
         'purpose' => 'pick_games', 'model' => 'claude-opus-5-5', 'uncached_input_tokens' => 0, 'output_tokens' => 0,
         'cache_read_tokens' => 0, 'cache_write_tokens' => 0, 'cost' => $cost, 'month' => $month,
     ]);
+}
+
+/**
+ * Rounds on one Baseline, oldest first, one a day from 1 October, each with the
+ * Strokes Gained given by `$putting` and the other categories at 0.00.
+ *
+ * @param  array<int, string>  $putting
+ * @return Collection<int, Round>
+ */
+function roundsOn(User $golfer, Baseline $baseline, array $putting, int $holes = 18): Collection
+{
+    app(CurrentGolfer::class)->set($golfer);
+    $rounds = collect($putting)->map(fn (string $value, int $i) => Round::factory()->for($baseline)->create([
+        'played_on' => now()->setDate(2026, 10, 1)->addDays($i)->toDateString(),
+        'holes' => $holes,
+        'sg_off_the_tee' => '0.00',
+        'sg_approach' => '0.00',
+        'sg_short_game' => '0.00',
+        'sg_putting' => $value,
+    ]));
+    app(CurrentGolfer::class)->clear();
+
+    return $rounds;
+}
+
+function baselineOf(User $golfer, string $name, bool $default = false): Baseline
+{
+    app(CurrentGolfer::class)->set($golfer);
+    $baseline = Baseline::create(['name' => $name]);
+    if ($default) {
+        Setting::sole()->update(['default_baseline_id' => $baseline->id]);
+    }
+    app(CurrentGolfer::class)->clear();
+
+    return $baseline;
+}
+
+/** Five Games and a Drill in each SG Category, 10 balls each, each at its SG Category's first Facility. */
+function weekCatalogue(): void
+{
+    foreach (['off_the_tee' => 'Fairway', 'approach' => 'Flag', 'short_game' => 'Chip', 'putting' => 'Putt'] as $category => $word) {
+        foreach (['One', 'Two', 'Three', 'Four', 'Five'] as $number) {
+            catalogueGame("{$word} {$number}", $category);
+        }
+        catalogueDrill("{$word} Drill", $category);
+    }
+}
+
+/** Putting weakest, then Approach, Short Game and Off the Tee. */
+function weekRounds(User $golfer): void
+{
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+}
+
+/**
+ * A planned visit as the golfer enters it: a day from today, its minutes, the Practice Ground and the Facilities on hand.
+ *
+ * @param  list<string>  $facilities  Facility keys
+ * @param  list<string>  $picked  SG Categories
+ * @return array<string, mixed>
+ */
+function plannedVisit(PracticeGround $ground, int $day, array $facilities = ['range_bay', 'chipping_area', 'putting_green', 'practice_bunker'], int $minutes = 60, array $picked = []): array
+{
+    return [
+        'date' => now()->addDays($day)->toDateString(),
+        'practice_ground_id' => $ground->id,
+        'minutes' => $minutes,
+        'facility_ids' => array_map(facilityId(...), $facilities),
+        'sg_categories' => $picked,
+    ];
 }

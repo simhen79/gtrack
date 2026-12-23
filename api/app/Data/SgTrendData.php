@@ -51,12 +51,12 @@ class SgTrendData extends Data
     }
 
     /** @param  array<int, int>  $hundredths */
-    private static function mean(array $hundredths): ?string
+    public static function mean(array $hundredths): ?string
     {
         return $hundredths === [] ? null : self::format(array_sum($hundredths) / count($hundredths));
     }
 
-    private static function format(int|float $hundredths): string
+    public static function format(int|float $hundredths): string
     {
         return number_format(round($hundredths) / 100, 2, '.', '');
     }

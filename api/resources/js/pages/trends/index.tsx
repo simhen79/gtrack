@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts';
 import { SgCategoryBadge, sgCategoryKey, type SgCategoryKey } from '../../components/sg-category';
 import { SgValue } from '../../components/sg-value';
-import { TrendChart, TrendLegend } from '../../components/trend-chart';
+import { sharedDomain, TrendChart, TrendLegend } from '../../components/trend-chart';
 import type { ShellProps } from '../../layouts/app-shell';
 import { useMediaQuery } from '../../lib/media';
 
@@ -297,10 +297,4 @@ function BandTick({ x, y, label, value }: { x: number; y: number; label: string;
             </tspan>
         </text>
     );
-}
-
-/** One y-scale for all four charts, at least +2 to −4, widened to fit every value. */
-function sharedDomain(categories: SgTrendData[]): [number, number] {
-    const values = categories.flatMap((trend) => [...trend.values, trend.last_20 ?? '0']).map((value) => parseSG(value) ?? 0);
-    return [Math.min(-4, Math.floor(Math.min(...values))), Math.max(2, Math.ceil(Math.max(...values)))];
 }

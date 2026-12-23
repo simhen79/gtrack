@@ -10,8 +10,9 @@ const SYNC_ID = 'sg-trends';
 type Point = { round: TrendRoundData; value: number };
 
 type Props = {
-    category: SgCategoryKey;
-    trend: SgTrendData;
+    /** Total Strokes Gained, with no category, draws in `accent`. */
+    category?: SgCategoryKey;
+    trend: Pick<SgTrendData, 'values'> & { last_20?: string | null };
     /** The Rounds shown, oldest first, one per value in `trend.values`. */
     rounds: TrendRoundData[];
     /** Shared by the four charts, so heights compare across SG Categories. */
@@ -26,7 +27,8 @@ type Props = {
  * Last 20 average and a zero line. Colours are CSS variables, so the chart follows the theme.
  */
 export function TrendChart({ category, trend, rounds, domain, height, axis = false }: Props) {
-    const last20 = trend.last_20 === null ? null : parseSG(trend.last_20);
+    const last20 = trend.last_20 == null ? null : parseSG(trend.last_20);
+    const colour = category ? `var(--cat-${category})` : 'var(--accent)';
     const points: Point[] = rounds.map((round, i) => ({
         round,
         value: parseSG(trend.values[i]) ?? 0,
@@ -54,12 +56,12 @@ export function TrendChart({ category, trend, rounds, domain, height, axis = fal
                 <Line
                     dataKey="value"
                     name="Round"
-                    stroke={`var(--cat-${category})`}
+                    stroke={colour}
                     strokeWidth={3}
-                    dot={{ r: axis ? 3 : 1.5, fill: `var(--cat-${category})`, stroke: 'none' }}
+                    dot={{ r: axis ? 3 : 1.5, fill: colour, stroke: 'none' }}
                     activeDot={{
                         r: 5,
-                        fill: `var(--cat-${category})`,
+                        fill: colour,
                         stroke: 'var(--surface)',
                         strokeWidth: 3,
                     }}
@@ -68,6 +70,12 @@ export function TrendChart({ category, trend, rounds, domain, height, axis = fal
             </LineChart>
         </ResponsiveContainer>
     );
+}
+
+/** One y-scale for all four charts, at least +2 to −4, widened to fit every value. */
+export function sharedDomain(categories: SgTrendData[]): [number, number] {
+    const values = categories.flatMap((trend) => [...trend.values, trend.last_20 ?? '0']).map((value) => parseSG(value) ?? 0);
+    return [Math.min(-4, Math.floor(Math.min(...values))), Math.max(2, Math.ceil(Math.max(...values)))];
 }
 
 /** Every 2 strokes across the domain, through zero. */

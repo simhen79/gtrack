@@ -15,8 +15,8 @@ it('shows a Practice Session in progress on the web with its uploaded scores, re
 
     $this->get('/')->assertInertia(fn (Assert $page) => $page
         ->component('home')
-        ->where('in_progress.id', $id)
-        ->where('in_progress.practice_ground_name', 'Home club'));
+        ->where('next_session.id', $id)
+        ->where('next_session.practice_ground_name', 'Home club'));
 
     $this->get("/practice-sessions/{$id}")->assertInertia(fn (Assert $page) => $page
         ->component('practice-sessions/show')
@@ -38,7 +38,7 @@ it('abandons a Practice Session in progress from the web, so a lost phone doesn\
         ->hasFlash('toast.title', 'Practice Session abandoned')
         ->where('practice_session.status', 'abandoned')
         ->where('practice_session.items.1.score', 7));
-    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('in_progress', null));
+    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('next_session', null));
     $this->getJson('/api/unplanned-sessions/setup')->assertJsonPath('in_progress_id', null);
 
     // The lost phone's later upload changes nothing.
@@ -75,5 +75,5 @@ it('hides another golfer\'s Practice Session in progress on the web', function (
 it('doesn\'t show another golfer\'s Practice Session in progress on Home', function () {
     startedSession(golfer());
 
-    $this->actingAs(golfer())->get('/')->assertInertia(fn (Assert $page) => $page->where('in_progress', null));
+    $this->actingAs(golfer())->get('/')->assertInertia(fn (Assert $page) => $page->where('next_session', null));
 });
