@@ -6,13 +6,15 @@ use App\Enums\GenerationStatus;
 use App\Models\Concerns\BelongsToGolfer;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * One run of generating a Practice Session, keyed by the phone's request id. A queued job picks
- * the Games and has the Variations written; the phone polls it until it's done. One that hasn't
- * finished within the stale cutoff has failed.
+ * One run of generating a Practice Session, keyed by the phone's request id, or an admin's LLM
+ * Draft, keyed by the browser's. A queued job picks the Games and has the Variations written, or
+ * writes the Draft; the client polls it until it's done. One that hasn't finished within the
+ * stale cutoff has failed.
  */
 class Generation extends Model
 {
@@ -21,7 +23,7 @@ class Generation extends Model
     /** A Generation still unfinished after this long has failed. */
     public const STALE_MINUTES = 5;
 
-    protected $fillable = ['request_id', 'status', 'input', 'error', 'finished_at'];
+    protected $fillable = ['request_id', 'status', 'input', 'game_version_id', 'error', 'finished_at'];
 
     protected function casts(): array
     {
@@ -54,6 +56,16 @@ class Generation extends Model
     public function practiceSession(): HasOne
     {
         return $this->hasOne(PracticeSession::class);
+    }
+
+    /**
+     * The Draft an LLM drafting Generation wrote.
+     *
+     * @return BelongsTo<GameVersion, $this>
+     */
+    public function draft(): BelongsTo
+    {
+        return $this->belongsTo(GameVersion::class, 'game_version_id');
     }
 
     /**

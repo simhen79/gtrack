@@ -7,7 +7,7 @@ import type { ShellProps } from '../../layouts/app-shell';
 
 type Props = { month: string; golfers: LlmUsageGolferData[]; calls: LlmCallData[] };
 
-const PURPOSE: Record<LlmPurpose, string> = { pick_games: 'Picking Games', write_variations: 'Writing Variations' };
+const PURPOSE: Record<LlmPurpose, string> = { pick_games: 'Picking Games', write_variations: 'Writing Variations', draft_game: 'Drafting a Game' };
 
 /** "$1.75", or "$0.0536" when it's under a cent. */
 const dollars = (value: string) => {

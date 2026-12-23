@@ -131,6 +131,24 @@ class Publisher
     }
 
     /**
+     * Writes a new Game's first version as a Draft, only if it would pass the publish check
+     * as it stands: a refused one leaves nothing behind.
+     *
+     * @param  array<string, mixed>  $content
+     *
+     * @throws ValidationException keyed by the editor's fields when the check fails
+     */
+    public function draftChecked(GameOrigin $origin, array $content): GameVersion
+    {
+        return DB::transaction(function () use ($origin, $content) {
+            $draft = $this->draft((string) Str::ulid(), 1, $origin, $content);
+            $this->check($draft);
+
+            return $draft;
+        });
+    }
+
+    /**
      * Approves a Draft as it stands.
      *
      * @throws ValidationException under `approve` when the check fails or the Game

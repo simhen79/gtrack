@@ -24,7 +24,7 @@ export const golferNav: (NavItem & { tab: boolean })[] = [
 /** Pages under Admin, each shown to whoever has its permission. */
 export const adminNav: (NavItem & { permission: string })[] = [
     { label: 'Users', href: '/admin/users', icon: Persons, permission: 'users.manage' },
-    { label: 'Catalogue', href: '/admin/catalogue', icon: BookOpen, permission: 'catalogue.write', within: ['/admin/drills', '/admin/games'] },
+    { label: 'Catalogue', href: '/admin/catalogue', icon: BookOpen, permission: 'catalogue.write', within: ['/admin/drills', '/admin/games', '/admin/drafts'] },
     { label: 'Starting Levels', href: '/admin/starting-levels', icon: Layers, permission: 'catalogue.write' },
     { label: 'Courses', href: '/admin/courses', icon: Flag, permission: 'courses.manage' },
     { label: 'LLM usage', href: '/admin/llm-usage', icon: CircleDollar, permission: 'usage.read_all' },

@@ -241,6 +241,7 @@ export default function Catalogue({ games, drafts, drills, facilities, distance_
 Catalogue.layout = {
     title: 'Catalogue',
     action: [
+        { label: 'Draft a Game', href: '/admin/drafts/create' },
         { label: 'Add a Game', href: '/admin/games/create' },
         { label: 'Add a Drill', href: '/admin/drills/create' },
     ],

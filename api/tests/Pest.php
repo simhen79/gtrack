@@ -9,6 +9,7 @@ use App\Models\Drill;
 use App\Models\Facility;
 use App\Models\Feature;
 use App\Models\GameVersion;
+use App\Models\LlmCall;
 use App\Models\PracticeGround;
 use App\Models\Round;
 use App\Models\User;
@@ -486,4 +487,20 @@ function itemUpload(array $item, ?int $score = null, ?int $setbacks = null, stri
         'setbacks' => $setbacks,
         'played_at' => $score === null ? null : $playedAt,
     ];
+}
+
+/** The LLM switched on, as an Anthropic API key in the server's settings does. */
+function llmOn(): void
+{
+    config(['ai.providers.anthropic.key' => 'test-key']);
+}
+
+/** An LLM call the golfer has already made, costing this much, in their local month. */
+function spent(User $golfer, string $month, string $cost): void
+{
+    app(CurrentGolfer::class)->set($golfer);
+    LlmCall::create([
+        'purpose' => 'pick_games', 'model' => 'claude-opus-5-5', 'uncached_input_tokens' => 0, 'output_tokens' => 0,
+        'cache_read_tokens' => 0, 'cache_write_tokens' => 0, 'cost' => $cost, 'month' => $month,
+    ]);
 }
