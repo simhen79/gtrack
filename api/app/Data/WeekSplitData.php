@@ -28,7 +28,7 @@ class WeekSplitData extends Data
     {
         return new self(
             array_map(fn (Split $visit) => array_map(fn (array $part) => new SessionCategoryData($part['category'], $part['minutes']), $visit->categories), $split->visits),
-            array_map(fn (array $share) => new WeekShareData($share['category'], $share['target'], $share['minutes']), $split->shares),
+            array_map(fn (array $share) => new WeekShareData($share['category'], $share['target'], $share['minutes'], $share['picked']), $split->shares),
             array_map(fn (array $skip) => new SessionSkipData($skip['category'], $skip['reason']), $split->skips),
             array_map(fn (array $visit) => array_map(fn (array $skip) => new SessionSkipData($skip['category'], $skip['reason']), $visit), $split->unavailable),
         );

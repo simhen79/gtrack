@@ -26,7 +26,7 @@ final readonly class WeekSplit
 
     /**
      * @param  list<Split>  $visits  in the order given
-     * @param  list<array{category: SgCategory, target: int, minutes: int}>  $shares  weakest first
+     * @param  list<array{category: SgCategory, target: int, minutes: int, picked: int}>  $shares  weakest first, then any SG Category with no share that a picked visit practises; picked is the picked visits' minutes, counted apart
      * @param  list<array{category: SgCategory, reason: string}>  $skips
      * @param  list<list<array{category: SgCategory, reason: string}>>  $unavailable  each visit's SG Categories no Game fits, in their fixed order
      */
@@ -134,14 +134,17 @@ final readonly class WeekSplit
         }
 
         $planned = collect($automatic)->flatMap(fn (int $index) => $result[$index]->categories);
+        $picked = collect(array_keys($visits))->diff($automatic)->flatMap(fn (int $index) => $result[$index]->categories);
 
         return new self(
             $result,
-            collect($order)->filter(fn (SgCategory $category) => isset($week[$category->value]))->map(fn (SgCategory $category) => [
+            collect($order)->map(fn (SgCategory $category) => [
                 'category' => $category,
-                'target' => $week[$category->value],
+                'target' => $week[$category->value] ?? 0,
                 'minutes' => $planned->where('category', $category)->sum('minutes') + ($kept[$category->value] ?? 0),
-            ])->values()->all(),
+                'picked' => $picked->where('category', $category)->sum('minutes'),
+            ])->filter(fn (array $share) => $share['target'] + $share['minutes'] + $share['picked'] > 0)
+                ->sortBy(fn (array $share) => $share['target'] === 0)->values()->all(),
             $skips,
             array_map(fn (array $visit, array $allowed) => collect(SgCategory::cases())
                 ->reject(fn (SgCategory $category) => in_array($category, $allowed, true))

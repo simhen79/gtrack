@@ -96,7 +96,7 @@ class Planner
     /** @return array<string, int> each SG Category's week target, weakest first */
     private static function targets(WeekSplit $split): array
     {
-        return collect($split->shares)->mapWithKeys(fn (array $share) => [$share['category']->value => $share['target']])->all();
+        return collect($split->shares)->where('target', '>', 0)->mapWithKeys(fn (array $share) => [$share['category']->value => $share['target']])->all();
     }
 
     public static function lastDay(string $firstDay): string

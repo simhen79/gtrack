@@ -5,6 +5,7 @@ import type {
     PracticeGroundData,
     PracticePageData,
     SessionItemData,
+    SessionSkipData,
     SgCategory,
     WeeklyPlanData,
     WeekShareData,
@@ -108,7 +109,7 @@ function PlanView({ plan, today }: { plan: WeeklyPlanData; today: string }) {
                         </>
                     )}
                 </section>
-                <WeekTotals shares={plan.shares} notes={plan.skips.map((skip) => `${categoryName(skip.sg_category)} skipped: ${skip.reason}.`)} />
+                <WeekTotals shares={plan.shares} skips={plan.skips} />
             </div>
         </>
     );
@@ -147,27 +148,44 @@ function PlannedItem({ item, levelNote }: { item: SessionItemData; levelNote?: s
     );
 }
 
-/** The week's minutes for each SG Category against its share, weakest first. */
-function WeekTotals({ shares, notes, empty = 'Every visit has picked SG Categories.' }: { shares: WeekShareData[]; notes: string[]; empty?: string }) {
+/**
+ * The week's minutes for each SG Category against its share, weakest first, with the picked visits' minutes
+ * apart. A skip is noted only for an SG Category that gets no time at all this week.
+ */
+function WeekTotals({ shares, skips, empty = 'Every visit has picked SG Categories.' }: { shares: WeekShareData[]; skips: SessionSkipData[]; empty?: string }) {
+    const practised = (category: SgCategory) => shares.some((share) => share.sg_category === category && share.minutes + share.picked > 0);
+
     return (
         <aside className="flex flex-col gap-3 self-start rounded-[24px] bg-surface p-6">
             <h3 className="text-[13px] font-bold text-muted">This week, weakest first</h3>
             {shares.length === 0 && <p className="text-[13px] text-muted">{empty}</p>}
-            {shares.map(({ sg_category, target, minutes }) => (
+            {shares.map(({ sg_category, target, minutes, picked }) => (
                 <div key={sg_category} className="flex items-center justify-between gap-3">
                     <SgCategoryBadge category={sgCategoryKey(sg_category)} long />
-                    <span className="tabular-nums">
-                        <b className="text-[16px] font-extrabold">{minutes}</b>
-                        <span className="text-muted"> / {target} min</span>
+                    <span className="flex flex-col items-end tabular-nums">
+                        {(target > 0 || minutes > 0) && (
+                            <span>
+                                <b className="text-[16px] font-extrabold">{minutes}</b>
+                                <span className="text-muted">{target > 0 ? ` / ${target} min` : ' min'}</span>
+                            </span>
+                        )}
+                        {picked > 0 && (
+                            <span className="text-[12px] text-muted">
+                                {target > 0 || minutes > 0 ? '+ ' : ''}
+                                {picked} min picked
+                            </span>
+                        )}
                     </span>
                 </div>
             ))}
-            <p className="text-[12px] text-muted">Shared out 50/25/15/10 by SG Category rank. Visits with picked SG Categories sit outside the shares.</p>
-            {notes.map((note) => (
-                <p key={note} className="rounded-[18px] border border-border p-3 text-[12px] text-muted">
-                    {note}
-                </p>
-            ))}
+            <p className="text-[12px] text-muted">Shared out 50/25/15/10 by SG Category rank. Minutes on picked SG Categories are counted apart.</p>
+            {skips
+                .filter((skip) => !practised(skip.sg_category))
+                .map((skip) => (
+                    <p key={skip.sg_category} className="rounded-[18px] border border-border p-3 text-[12px] text-muted">
+                        {categoryName(skip.sg_category)} skipped: {skip.reason}.
+                    </p>
+                ))}
         </aside>
     );
 }
@@ -344,7 +362,7 @@ function CreateView({ page, refusal }: { page: PracticePageData; refusal?: strin
                 <WeekTotals
                     shares={preview?.shares ?? []}
                     empty={draft.length === 0 ? 'Add a visit to see how the week is shared out.' : preview ? undefined : 'Working it out…'}
-                    notes={(preview?.skips ?? []).map((skip) => `${categoryName(skip.sg_category)} skipped: ${skip.reason}.`)}
+                    skips={preview?.skips ?? []}
                 />
             </div>
             <PlanOfferModal offer={rebuildOffer} refusal={refusal} onDismiss={() => setOfferDismissed(true)} />
