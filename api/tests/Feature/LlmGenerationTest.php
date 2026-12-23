@@ -6,7 +6,6 @@ use App\Llm\GamePicker;
 use App\Llm\VariationWriter;
 use App\Models\GameVersion;
 use App\Models\Generation;
-use App\Models\LlmCall;
 use App\Models\PracticeGround;
 use App\Models\PracticeSession;
 use App\Models\Round;
@@ -73,12 +72,6 @@ function gameId(string $name): string
 function gamesIn(TestResponse $session, string $category): array
 {
     return collect($session->json('items'))->where('kind', 'game')->where('sg_category', $category)->pluck('name')->values()->all();
-}
-
-/** The LLM switched on, as an Anthropic API key in the server's settings does. */
-function llmOn(): void
-{
-    config(['ai.providers.anthropic.key' => 'test-key']);
 }
 
 it('builds the Practice Session from the Games the LLM picks from the eligible set', function () {
@@ -211,16 +204,6 @@ it('writes nothing for a Game at 12 Variations, and replays the least recently p
     VariationWriter::assertNeverPrompted();
     expect(itemNamed($session, 'Fairway One')['wording'])->toBe('Trees left: land within 25 m.');
 });
-
-/** An LLM call the golfer has already made, costing this much, in their local month. */
-function spent(User $golfer, string $month, string $cost): void
-{
-    app(CurrentGolfer::class)->set($golfer);
-    LlmCall::create([
-        'purpose' => 'pick_games', 'model' => 'claude-opus-5-5', 'uncached_input_tokens' => 0, 'output_tokens' => 0,
-        'cache_read_tokens' => 0, 'cache_write_tokens' => 0, 'cost' => $cost, 'month' => $month,
-    ]);
-}
 
 it('makes no LLM call once the golfer\'s usage this local month reaches their cap, uses the rules-based pick, and says "AI limit reached"', function () {
     llmOn();

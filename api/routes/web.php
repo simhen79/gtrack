@@ -87,6 +87,8 @@ Route::middleware(['auth', 'golfer.settings', 'can:catalogue.write'])->prefix('a
 });
 
 Route::middleware(['auth', 'golfer.settings', 'can:drafts.manage'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/drafts/create', [DraftsController::class, 'create'])->name('drafts.create');
+    Route::post('/drafts', [DraftsController::class, 'store'])->name('drafts.store');
     Route::post('/drafts/{draft}/approve', [DraftsController::class, 'approve'])->name('drafts.approve');
     Route::delete('/drafts/{draft}', [DraftsController::class, 'destroy'])->name('drafts.destroy');
 });

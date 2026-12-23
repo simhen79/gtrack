@@ -35,22 +35,22 @@ class ContentFile
     }
 
     /**
-     * A Game in the Game editor's shape.
+     * A Game in the Game editor's shape, as the first load or an LLM Draft gives it.
      *
      * @param  array<string, mixed>  $game
      * @return array<string, mixed>
      *
      * @throws ValidationException when the editor would refuse it, before the publish check
      */
-    public function gameFields(array $game): array
+    public static function gameFields(array $game): array
     {
-        $this->requireUlid($game);
+        self::requireUlid($game);
         if (! is_int($game['version'] ?? null) || $game['version'] < 1) {
             throw ValidationException::withMessages(['version' => 'Give the version as a whole number from 1.']);
         }
 
         $fields = [
-            ...$this->fields($game),
+            ...self::fields($game),
             'rules' => $game['rules'] ?? null,
             'scoring' => $game['scoring'] ?? null,
             'score_better' => $game['score']['better'] ?? null,
@@ -82,8 +82,8 @@ class ContentFile
      */
     public function drillFields(array $drill): array
     {
-        $this->requireUlid($drill);
-        $fields = [...$this->fields($drill), 'setup' => $drill['setup'] ?? null];
+        self::requireUlid($drill);
+        $fields = [...self::fields($drill), 'setup' => $drill['setup'] ?? null];
         $request = DrillRequest::create('/', 'POST', $fields);
 
         return Validator::make($fields, $request->rules(), $request->messages(), $request->attributes())
@@ -97,7 +97,7 @@ class ContentFile
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
      */
-    private function fields(array $item): array
+    private static function fields(array $item): array
     {
         $category = SgCategory::tryFrom((string) ($item['category'] ?? ''));
         if ($category === null) {
@@ -113,7 +113,7 @@ class ContentFile
 
         $groups = DistanceGroup::where('sg_category', $category)->get();
         $groupIds = collect($item['distanceGroups'] ?? [])->map(fn (string $name) => $groups
-            ->first(fn (DistanceGroup $group) => $group->min_metres.($group->max_metres === null ? '+' : "-{$group->max_metres}") === $name)?->id
+            ->first(fn (DistanceGroup $group) => self::groupName($group) === $name)?->id
             ?? throw ValidationException::withMessages(['distance_group_ids' => "{$category->label()} has no distance group {$name}."]));
 
         return [
@@ -130,10 +130,16 @@ class ContentFile
         ];
     }
 
+    /** A distance group as the content format names it, such as "100-150" or "5+". */
+    public static function groupName(DistanceGroup $group): string
+    {
+        return $group->min_metres.($group->max_metres === null ? '+' : "-{$group->max_metres}");
+    }
+
     /**
      * @param  array<string, mixed>  $item
      */
-    private function requireUlid(array $item): void
+    private static function requireUlid(array $item): void
     {
         if (! Str::isUlid((string) ($item['id'] ?? ''))) {
             throw ValidationException::withMessages(['id' => 'Give it a ULID, kept across versions.']);

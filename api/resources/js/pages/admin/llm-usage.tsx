@@ -7,7 +7,7 @@ import type { ShellProps } from '../../layouts/app-shell';
 
 type Props = { month: string; golfers: LlmUsageGolferData[]; calls: LlmCallData[] };
 
-const PURPOSE: Record<LlmPurpose, string> = { pick_games: 'Picking Games', write_variations: 'Writing Variations' };
+const PURPOSE: Record<LlmPurpose, string> = { pick_games: 'Picking Games', write_variations: 'Writing Variations', draft_game: 'Drafting a Game' };
 
 /** "$1.75", or "$0.0536" when it's under a cent. */
 const dollars = (value: string) => {
@@ -45,10 +45,10 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
 
             <Card>
                 <Card.Header>
-                    <Card.Title>Golfers, {monthName(month)}</Card.Title>
+                    <Card.Title>Users, {monthName(month)}</Card.Title>
                     <Card.Description>
-                        Each golfer’s spending this month by their own calendar. At their cap, Practice Sessions use the rules-based pick and say “AI limit
-                        reached”.
+                        Each user’s spending this month by their own calendar. At their cap, Practice Sessions use the rules-based pick and say “AI limit
+                        reached”, and an admin can’t draft Games with the LLM.
                     </Card.Description>
                 </Card.Header>
                 <Card.Content>
@@ -56,7 +56,7 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
                         <table className="w-full border-separate border-spacing-y-1.5 text-[14px]">
                             <thead>
                                 <tr className="text-left text-[13px] text-muted">
-                                    <th className="px-3 font-medium">Golfer</th>
+                                    <th className="px-3 font-medium">User</th>
                                     <th className="hidden px-3 text-right font-medium sm:table-cell">Cost</th>
                                     <th className="hidden px-3 text-right font-medium sm:table-cell">Calls</th>
                                     <th className="hidden px-3 text-right font-medium md:table-cell">Tokens in / out</th>
@@ -110,7 +110,7 @@ export default function LlmUsage({ month, golfers, calls }: Props) {
                             <table className="w-full border-separate border-spacing-y-1.5 text-[14px]">
                                 <thead>
                                     <tr className="text-left text-[13px] text-muted">
-                                        <th className="hidden px-3 font-medium sm:table-cell">Golfer</th>
+                                        <th className="hidden px-3 font-medium sm:table-cell">User</th>
                                         <th className="px-3 font-medium">For</th>
                                         <th className="hidden px-3 text-right font-medium lg:table-cell">Uncached in</th>
                                         <th className="hidden px-3 text-right font-medium lg:table-cell">Cache read / write</th>

@@ -57,6 +57,11 @@ id: string,
 sg_category: SgCategory,
 label: string,
 };
+export type DraftGenerationData = {
+id: string,
+status: GenerationStatus,
+error: string | null,
+};
 export type DrillData = {
 id: string,
 name: string,
@@ -166,7 +171,7 @@ cost: string,
 month: string,
 failed: boolean,
 };
-export type LlmPurpose = 'pick_games' | 'write_variations';
+export type LlmPurpose = 'pick_games' | 'write_variations' | 'draft_game';
 export type LlmUsageGolferData = {
 id: string,
 email: string,
