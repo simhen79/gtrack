@@ -4,6 +4,7 @@ namespace App\Practice;
 
 use App\Enums\PracticeSessionStatus;
 use App\Enums\SessionItemKind;
+use App\Enums\SgCategory;
 use App\Models\PracticeSession;
 use Closure;
 use Illuminate\Support\Collection;
@@ -32,35 +33,42 @@ class Generator
      * @param  (Closure(Split, Collection<int, Candidate>, Focus, Rotation): ?list<string>)|null  $pick  the LLM's pick of
      *                                                                                                   Game ids, or null for the rules-based pick
      * @param  array<string, mixed>  $attributes  more of the session's, such as its Generation
+     * @param  list<SgCategory>|null  $chosen  the golfer's picked SG Categories, or null for the automatic choice
      *
-     * @throws ValidationException when no Game fits the day
+     * @throws ValidationException when no Game fits the day, or a picked SG Category
      */
-    public function generate(Setup $setup, ?Closure $pick = null, array $attributes = []): PracticeSession
+    public function generate(Setup $setup, ?Closure $pick = null, array $attributes = [], ?array $chosen = null): PracticeSession
     {
         $replaced = PracticeSession::whereNull('weekly_plan_id')->where('status', PracticeSessionStatus::Planned)->first();
         $avoid = $replaced?->items()->whereNotNull('game_id')->pluck('game_id')->all() ?? [];
         $eligible = Eligible::for($setup);
-        $split = self::check($setup, $eligible);
+        $split = self::check($setup, $eligible, $chosen);
         $focus = Focus::current();
         $rotation = Rotation::current($avoid);
         $picked = $pick === null ? null : $pick($split, $eligible, $focus, $rotation);
 
         return DB::transaction(fn () => $this->fill(
             $replaced ?? new PracticeSession, $setup, $split, $eligible, $focus, $picked === null ? $rotation : $rotation->preferring($picked),
-            ['date' => now()->toDateString(), ...$attributes],
+            ['date' => now()->toDateString(), 'picked_sg_categories' => $chosen ? collect($chosen) : null, ...$attributes],
         ));
     }
 
     /**
-     * The split for a setup, refusing one no Game in the Catalogue fits.
+     * The split for a setup, refusing one no Game in the Catalogue fits, or a picked SG Category no Game fits today.
      *
      * @param  Collection<int, Candidate>|null  $eligible
+     * @param  list<SgCategory>|null  $chosen
      *
-     * @throws ValidationException keyed `facility_ids`
+     * @throws ValidationException keyed `facility_ids` or `sg_categories`
      */
-    public static function check(Setup $setup, ?Collection $eligible = null): Split
+    public static function check(Setup $setup, ?Collection $eligible = null, ?array $chosen = null): Split
     {
-        $split = Split::for($setup, Ranking::current(), $eligible ?? Eligible::for($setup));
+        $split = Split::for($setup, Ranking::current(), $eligible ?? Eligible::for($setup), $chosen);
+        foreach ($split->unavailable as $skip) {
+            if (in_array($skip['category'], $chosen ?? [], true)) {
+                throw ValidationException::withMessages(['sg_categories' => $skip['reason'].': pick another SG Category.']);
+            }
+        }
         if ($split->categories === []) {
             throw ValidationException::withMessages(['facility_ids' => 'No Game in the Catalogue fits today’s Facilities.']);
         }

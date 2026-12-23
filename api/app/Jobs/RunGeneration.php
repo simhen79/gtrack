@@ -56,6 +56,7 @@ class RunGeneration implements ShouldQueue
                 Setup::ofInput($generation->input),
                 $llm ? fn (Split $split, Collection $eligible, Focus $focus, Rotation $rotation) => GamePicker::pick($generation, $split, $eligible, $focus, $rotation) : null,
                 ['generation_id' => $generation->id, 'ai_limit_reached' => $capReached],
+                Setup::chosenOfInput($generation->input),
             );
         } catch (ValidationException $exception) {
             $generation->fail(collect($exception->errors())->flatten()->first());

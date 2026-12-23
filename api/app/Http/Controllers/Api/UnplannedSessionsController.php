@@ -30,7 +30,7 @@ class UnplannedSessionsController extends Controller
     {
         $setup = $request->setup();
 
-        return SplitData::fromSplit(Split::for($setup, Ranking::current(), Eligible::for($setup)));
+        return SplitData::fromSplit(Split::for($setup, Ranking::current(), Eligible::for($setup), $request->chosen()));
     }
 
     /**
@@ -44,7 +44,7 @@ class UnplannedSessionsController extends Controller
         if ($existing !== null) {
             return response()->json(GenerationData::fromGeneration($existing->failIfStale()));
         }
-        Generator::check($request->setup());
+        Generator::check($request->setup(), chosen: $request->chosen());
 
         try {
             $generation = Generation::create(['request_id' => $requestId, 'status' => GenerationStatus::Pending, 'input' => $request->generationInput()]);

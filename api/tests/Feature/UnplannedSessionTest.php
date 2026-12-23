@@ -4,6 +4,7 @@ use App\Auth\CurrentGolfer;
 use App\Models\Baseline;
 use App\Models\Drill;
 use App\Models\GameVersion;
+use App\Models\Generation;
 use App\Models\PracticeGround;
 use App\Models\PracticeSession;
 use App\Models\Round;
@@ -460,29 +461,34 @@ it('refuses another golfer\'s Practice Ground as it does one that doesn\'t exist
     $golfer = golfer();
 
     foreach ([$other->id, (string) Str::uuid7()] as $groundId) {
-        generateSession($this->actingAs($golfer), [...setupFor($other), 'practice_ground_id' => $groundId])
-            ->assertUnprocessable()
-            ->assertJsonValidationErrors(['practice_ground_id' => 'Pick one of your Practice Grounds.']);
+        generateSession($this->actingAs($golfer), [...setupFor($other), 'practice_ground_id' => $groundId])->assertNotFound();
         $this->getJson('/api/unplanned-sessions/split?'.http_build_query([...setupFor($other), 'practice_ground_id' => $groundId]))
-            ->assertUnprocessable();
+            ->assertNotFound();
     }
+
+    // One of the golfer's own that's off their list is refused as a mistake.
+    $archived = groundWith($golfer);
+    $archived->update(['archived_at' => now()]);
+    generateSession($this, setupFor($archived))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['practice_ground_id' => 'Pick one of your Practice Grounds.']);
 });
 
 it('starts from the setup used last time, or the first time from the first Practice Ground with all its Facilities, 60 minutes and no ball cap', function () {
     $golfer = golfer();
     smallCatalogue();
     $this->actingAs($golfer)->getJson('/api/unplanned-sessions/setup')->assertOk()->assertExactJson([
-        'practice_ground_id' => null, 'minutes' => 60, 'facility_ids' => [], 'ball_cap' => null, 'in_progress_id' => null,
+        'practice_ground_id' => null, 'minutes' => 60, 'facility_ids' => [], 'ball_cap' => null, 'sg_categories' => [], 'in_progress_id' => null,
     ]);
 
     $ground = groundWith($golfer, ['range_bay', 'putting_green']);
     $this->getJson('/api/unplanned-sessions/setup')->assertExactJson([
-        'practice_ground_id' => $ground->id, 'minutes' => 60, 'facility_ids' => [facilityId('range_bay'), facilityId('putting_green')], 'ball_cap' => null, 'in_progress_id' => null,
+        'practice_ground_id' => $ground->id, 'minutes' => 60, 'facility_ids' => [facilityId('range_bay'), facilityId('putting_green')], 'ball_cap' => null, 'sg_categories' => [], 'in_progress_id' => null,
     ]);
 
     generateSession($this, setupFor($ground, ['minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50]))->assertOk();
     $this->getJson('/api/unplanned-sessions/setup')->assertExactJson([
-        'practice_ground_id' => $ground->id, 'minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50, 'in_progress_id' => null,
+        'practice_ground_id' => $ground->id, 'minutes' => 45, 'facility_ids' => [facilityId('putting_green')], 'ball_cap' => 50, 'sg_categories' => [], 'in_progress_id' => null,
     ]);
 });
 
@@ -814,4 +820,167 @@ it('shows no Focus line on a Game the golfer swapped in by hand, even one in the
 
     expect(approachGames($swapped))->toBe([['Flag Long Two', null]])
         ->and(approachGames($this->getJson("/api/practice-sessions/{$session['id']}")))->toBe([['Flag Long Two', null]]);
+});
+
+it('gives one picked SG Category all the time after the warm-up, and no other', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+    $ground = groundWith($golfer);
+
+    $session = generateSession($this->actingAs($golfer), setupFor($ground, ['sg_categories' => ['short_game']]))
+        ->assertOk()
+        ->assertJsonPath('categories', [['sg_category' => 'short_game', 'minutes' => 55]])
+        ->assertJsonPath('picked_sg_categories', ['short_game']);
+    expect(collect($session->json('items'))->where('kind', '!=', 'warm_up')->pluck('sg_category')->unique()->values()->all())->toBe(['short_game']);
+});
+
+it('covers the two weakest SG Categories the Facilities allow, split 2:1, with no pick (Automatic)', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+
+    foreach ([[], null] as $none) {
+        generateSession($this, setupFor($ground, ['sg_categories' => $none]))
+            ->assertOk()
+            ->assertJsonPath('categories', [['sg_category' => 'putting', 'minutes' => 35], ['sg_category' => 'approach', 'minutes' => 20]])
+            ->assertJsonPath('picked_sg_categories', null);
+    }
+});
+
+it('gives the weaker of two picked SG Categories two-thirds of the time and its Facility first', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+    $ground = groundWith($golfer);
+
+    // Off the Tee is picked first, but Short Game is the weaker.
+    $session = generateSession($this->actingAs($golfer), setupFor($ground, ['facility_ids' => [facilityId('range_bay'), facilityId('putting_green'), facilityId('chipping_area')], 'sg_categories' => ['off_the_tee', 'short_game']]))
+        ->assertOk()
+        ->assertJsonPath('categories', [['sg_category' => 'short_game', 'minutes' => 35], ['sg_category' => 'off_the_tee', 'minutes' => 20]])
+        ->assertJsonPath('picked_sg_categories', ['off_the_tee', 'short_game']);
+    $items = collect($session->json('items'))->where('kind', '!=', 'warm_up');
+    expect($items->first()['sg_category'])->toBe('short_game')
+        ->and($items->last()['sg_category'])->toBe('off_the_tee');
+});
+
+it('shares the time 1:1 between two picked SG Categories with no Rounds', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    $ground = groundWith($golfer);
+
+    generateSession($this->actingAs($golfer), setupFor($ground, ['minutes' => 45, 'sg_categories' => ['putting', 'short_game']]))
+        ->assertOk()
+        ->assertJsonPath('categories', [['sg_category' => 'short_game', 'minutes' => 20], ['sg_category' => 'putting', 'minutes' => 20]]);
+});
+
+it('refuses a pick no Facility allows today, three SG Categories, or the same one twice, and generates nothing', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+
+    generateSession($this, setupFor($ground, ['facility_ids' => [facilityId('range_bay')], 'sg_categories' => ['approach', 'putting']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['sg_categories' => 'no putting green today: pick another SG Category.']);
+    generateSession($this, setupFor($ground, ['sg_categories' => ['approach', 'putting', 'short_game']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['sg_categories' => 'Pick one or two SG Categories.']);
+    generateSession($this, setupFor($ground, ['sg_categories' => ['putting', 'putting']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['sg_categories.0' => 'Pick one or two different SG Categories.']);
+    generateSession($this, setupFor($ground, ['sg_categories' => ['bunker']]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors('sg_categories.0');
+
+    expect(Generation::withoutGlobalScopes()->count())->toBe(0)
+        ->and(PracticeSession::withoutGlobalScopes()->count())->toBe(0);
+});
+
+it('shows an SG Category no Facility allows today as unavailable with its reason, and drops it from the pick in the split preview', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+    $split = fn (array $overrides) => $this->getJson('/api/unplanned-sessions/split?'.http_build_query(setupFor($ground, $overrides)))->assertOk();
+
+    $split(['sg_categories' => ['approach', 'putting']])
+        ->assertJsonPath('categories', [['sg_category' => 'putting', 'minutes' => 35], ['sg_category' => 'approach', 'minutes' => 20]])
+        ->assertJsonPath('unavailable', []);
+
+    // Unticking the putting green, the last Facility that allows Putting.
+    $split(['facility_ids' => [facilityId('range_bay'), facilityId('chipping_area')], 'sg_categories' => ['approach', 'putting']])
+        ->assertJsonPath('categories', [['sg_category' => 'approach', 'minutes' => 55]])
+        ->assertJsonPath('skips', [])
+        ->assertJsonPath('unavailable', [['sg_category' => 'putting', 'reason' => 'no putting green today']]);
+});
+
+it('preselects last time\'s pick with the rest of last time\'s setup, and Automatic until there is one', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    $ground = groundWith($golfer, ['range_bay', 'putting_green']);
+    $this->actingAs($golfer)->getJson('/api/unplanned-sessions/setup')->assertOk()->assertJsonPath('sg_categories', []);
+
+    generateSession($this, setupFor($ground, ['minutes' => 45, 'ball_cap' => 50, 'sg_categories' => ['putting', 'approach']]))->assertOk();
+    $this->getJson('/api/unplanned-sessions/setup')->assertExactJson([
+        'practice_ground_id' => $ground->id, 'minutes' => 45, 'facility_ids' => [facilityId('range_bay'), facilityId('putting_green')], 'ball_cap' => 50,
+        'sg_categories' => ['putting', 'approach'], 'in_progress_id' => null,
+    ]);
+});
+
+it('clears the pick and uses the two weakest when the golfer chooses Automatic', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+
+    generateSession($this, setupFor($ground, ['sg_categories' => ['off_the_tee']]))->assertOk();
+    generateSession($this, setupFor($ground, ['sg_categories' => []]))
+        ->assertOk()
+        ->assertJsonPath('categories', [['sg_category' => 'putting', 'minutes' => 35], ['sg_category' => 'approach', 'minutes' => 20]])
+        ->assertJsonPath('picked_sg_categories', null);
+    $this->getJson('/api/unplanned-sessions/setup')->assertJsonPath('sg_categories', []);
+});
+
+it('keeps the picked SG Categories when the golfer swaps a Session Item or regenerates', function () {
+    $golfer = golfer();
+    smallCatalogue();
+    catalogueGame('Chip Game Three', 'short_game');
+    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+    $picked = [['sg_category' => 'short_game', 'minutes' => 35], ['sg_category' => 'off_the_tee', 'minutes' => 20]];
+
+    $session = generateSession($this, setupFor($ground, ['sg_categories' => ['off_the_tee', 'short_game']]))->assertOk()->json();
+    $item = collect($session['items'])->firstWhere('kind', 'game');
+    $alternative = $this->getJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}/alternatives")->assertOk()->json('0');
+    $this->putJson("/api/practice-sessions/{$session['id']}/items/{$item['id']}", ['id' => $alternative['id']])
+        ->assertOk()
+        ->assertJsonPath('categories', $picked)
+        ->assertJsonPath('picked_sg_categories', ['off_the_tee', 'short_game']);
+
+    // Regenerating sends the setup again, pick and all.
+    $setup = $this->getJson('/api/unplanned-sessions/setup')->json();
+    generateSession($this, [...setupFor($ground), ...collect($setup)->except('in_progress_id')->all()])
+        ->assertOk()
+        ->assertJsonPath('id', $session['id'])
+        ->assertJsonPath('categories', $picked)
+        ->assertJsonPath('picked_sg_categories', ['off_the_tee', 'short_game']);
+});
+
+it('never generates or previews a picked session on another golfer\'s Practice Ground', function () {
+    smallCatalogue();
+
+    assertGolferIsolation(
+        fn () => groundWith(User::find(app(CurrentGolfer::class)->id())),
+        fn (PracticeGround $ground) => [
+            test()->postJson('/api/unplanned-sessions', [...setupFor($ground), 'sg_categories' => ['putting']]),
+            test()->getJson('/api/unplanned-sessions/split?'.http_build_query([...setupFor($ground), 'sg_categories' => ['putting']])),
+        ],
+    );
+    expect(Generation::withoutGlobalScopes()->count())->toBe(0);
 });

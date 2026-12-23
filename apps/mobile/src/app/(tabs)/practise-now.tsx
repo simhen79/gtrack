@@ -105,6 +105,7 @@ export default function PractiseNow() {
         minutes: last.minutes,
         facility_ids: last.facility_ids,
         ball_cap: last.ball_cap,
+        sg_categories: last.sg_categories,
       };
       setNoGround(false);
       setSetup(first);
@@ -254,6 +255,9 @@ export default function PractiseNow() {
                   .map((facility) => FACILITY_SHORT[facility.key] ?? facility.name)
                   .join(', ')}
                 {setup.ball_cap ? ` · ${setup.ball_cap} balls` : ''}
+                {setup.sg_categories.length > 0
+                  ? ` · ${setup.sg_categories.map((category) => CATEGORIES[category].code).join(', ')}`
+                  : ''}
               </Text>
             </View>
             {!started && (

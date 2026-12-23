@@ -1,10 +1,11 @@
 import type {
   FacilityData,
   PracticeGroundData,
+  SgCategory,
   SplitData,
   UnplannedSetupData,
 } from '@gtrack/types';
-import { BottomSheet, Button, Slider } from 'heroui-native';
+import { BottomSheet, Button, Chip, Slider } from 'heroui-native';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
@@ -28,6 +29,7 @@ export function setupQuery(setup: Setup) {
     `minutes=${setup.minutes}`,
     ...setup.facility_ids.map((id) => `facility_ids[]=${encodeURIComponent(id)}`),
     `ball_cap=${setup.ball_cap ?? ''}`,
+    ...setup.sg_categories.map((category) => `sg_categories[]=${category}`),
   ].join('&');
 }
 
@@ -96,6 +98,17 @@ function SetupBody({
   const ground = grounds.find((other) => other.id === draft.practice_ground_id);
   const query = setupQuery(draft);
 
+  // An SG Category today's Facilities can no longer serve drops out of the pick.
+  useEffect(() => {
+    const dropped = split?.unavailable.map((skip) => skip.sg_category) ?? [];
+    if (draft.sg_categories.some((category) => dropped.includes(category))) {
+      onChange({
+        ...draft,
+        sg_categories: draft.sg_categories.filter((category) => !dropped.includes(category)),
+      });
+    }
+  }, [split, draft, onChange]);
+
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
@@ -147,6 +160,12 @@ function SetupBody({
           ))}
         </View>
       )}
+      <CategoryPick
+        picked={draft.sg_categories}
+        unavailable={split?.unavailable ?? []}
+        onChange={(sg_categories) => onChange({ ...draft, sg_categories })}
+      />
+
       {split && (
         <SplitNotes
           skips={split.skips}
@@ -284,5 +303,95 @@ function SetupBody({
         <Button.Label>Regenerate with this setup</Button.Label>
       </Button>
     </SheetScrollView>
+  );
+}
+
+/**
+ * Automatic (the two weakest the Facilities allow) or one or two SG Categories of the golfer's
+ * choosing. A third pick replaces the earlier of the two. One today's Facilities can't serve is
+ * disabled, with its reason underneath.
+ */
+function CategoryPick({
+  picked,
+  unavailable,
+  onChange,
+}: {
+  picked: SgCategory[];
+  unavailable: SplitData['unavailable'];
+  onChange: (picked: SgCategory[]) => void;
+}) {
+  const reason = (category: SgCategory) =>
+    unavailable.find((skip) => skip.sg_category === category)?.reason;
+  const toggle = (category: SgCategory) => {
+    const next = picked.includes(category)
+      ? picked.filter((other) => other !== category)
+      : [...picked, category].slice(-2);
+    // Kept in the fixed SG Category order.
+    onChange((Object.keys(CATEGORIES) as SgCategory[]).filter((other) => next.includes(other)));
+  };
+
+  return (
+    <View className="gap-2">
+      <Text className="text-[13px] text-foreground" style={{ fontFamily: fonts.bold }}>
+        SG Categories
+      </Text>
+      <View className="flex-row flex-wrap gap-2">
+        <Chip
+          variant="tertiary"
+          background={null}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: picked.length === 0 }}
+          onPress={() => onChange([])}
+          className={`rounded-[6px] px-3 py-2 ${picked.length === 0 ? 'bg-segment' : 'bg-surface-secondary'}`}
+        >
+          <Chip.Label
+            className={`text-[13px] ${picked.length === 0 ? 'text-segment-foreground' : 'text-foreground'}`}
+            style={{ fontFamily: fonts.bold }}
+          >
+            Automatic
+          </Chip.Label>
+        </Chip>
+        {(Object.keys(CATEGORIES) as SgCategory[]).map((category) => {
+          const on = picked.includes(category);
+          const disabled = !on && reason(category) !== undefined;
+          return (
+            <Chip
+              key={category}
+              variant="tertiary"
+              background={null}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: on, disabled }}
+              accessibilityLabel={CATEGORIES[category].name}
+              disabled={disabled}
+              onPress={() => toggle(category)}
+              className={`rounded-[6px] px-3 py-2 ${on ? CATEGORIES[category].bg : 'bg-surface-secondary'} ${disabled ? 'opacity-40' : ''}`}
+            >
+              <Chip.Label
+                className={`text-[13px] ${on ? 'text-cat-foreground' : 'text-foreground'}`}
+                style={{ fontFamily: fonts.extraBold }}
+              >
+                {CATEGORIES[category].code}
+              </Chip.Label>
+            </Chip>
+          );
+        })}
+      </View>
+      <Text className="text-[13px] text-muted" style={{ fontFamily: fonts.body }}>
+        {picked.length === 0
+          ? 'Automatic: the two weakest SG Categories today’s Facilities allow.'
+          : picked.length === 1
+            ? `All the time after the warm-up on ${CATEGORIES[picked[0]].name}.`
+            : 'Split 2:1 towards the weaker.'}
+      </Text>
+      {unavailable.map((skip) => (
+        <Text
+          key={skip.sg_category}
+          className="text-[13px] text-muted"
+          style={{ fontFamily: fonts.body }}
+        >
+          {CATEGORIES[skip.sg_category].name}: {skip.reason}.
+        </Text>
+      ))}
+    </View>
   );
 }
