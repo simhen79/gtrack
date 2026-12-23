@@ -103,6 +103,14 @@ it('refuses deleting a Baseline a Round uses, and deletes one no Round uses, cle
     $this->actingAs($golfer)->get('/settings')->assertInertia(fn ($page) => $page->where('default_baseline', null));
 });
 
+it('refuses deleting a retired Baseline a Round uses without saying to retire it', function () {
+    roundsOn(golfer(), baseline('10'), ['-1.00']);
+    $this->actingAs(admin())->post('/admin/baselines/'.baseline('10')->id.'/retire')->assertSessionHasNoErrors();
+
+    $this->delete('/admin/baselines/'.baseline('10')->id)
+        ->assertSessionHasErrors(['baseline' => '1 Round uses 10, so it can’t be deleted.']);
+});
+
 it('marks one Baseline the list default, so the previous one no longer is', function () {
     $this->actingAs(admin())->post('/admin/baselines/'.baseline('Tour')->id.'/default')->assertSessionHasNoErrors();
 

@@ -92,7 +92,8 @@ class BaselinesController extends Controller
         $rounds = $baseline->roundsAcrossGolfers()->count();
         if ($rounds > 0) {
             $use = $rounds === 1 ? '1 Round uses' : "{$rounds} Rounds use";
-            throw ValidationException::withMessages(['baseline' => "{$use} {$baseline->name}, so it can’t be deleted. Retire it instead."]);
+            $instead = $baseline->isPickable() ? ' Retire it instead.' : '';
+            throw ValidationException::withMessages(['baseline' => "{$use} {$baseline->name}, so it can’t be deleted.{$instead}"]);
         }
 
         $baseline->delete();
