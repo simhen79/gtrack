@@ -37,6 +37,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/practice-sessions/{practice_session}', [PracticeSessionsController::class, 'show']);
     Route::post('/practice-sessions/{practice_session}/start', [PracticeSessionsController::class, 'start']);
     Route::put('/practice-sessions/{practice_session}/snapshot', [PracticeSessionsController::class, 'snapshot']);
+    Route::put('/practice-sessions/{practice_session}/note', [PracticeSessionsController::class, 'note']);
     Route::scopeBindings()->group(function () {
         Route::get('/practice-sessions/{practice_session}/items/{item}/alternatives', [SessionItemsController::class, 'alternatives']);
         Route::put('/practice-sessions/{practice_session}/items/{item}', [SessionItemsController::class, 'update']);

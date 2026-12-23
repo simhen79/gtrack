@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Validation\ValidationException;
 
 /** One visit's plan of Session Items. Without a Weekly Plan it's an Unplanned Session. */
 class PracticeSession extends Model
@@ -23,7 +24,7 @@ class PracticeSession extends Model
         'items.facility', 'items.score', 'items.variation', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
     ];
 
-    protected $fillable = ['practice_ground_id', 'weekly_plan_id', 'generation_id', 'ai_limit_reached', 'picked_sg_categories', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision'];
+    protected $fillable = ['practice_ground_id', 'weekly_plan_id', 'generation_id', 'ai_limit_reached', 'picked_sg_categories', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision', 'session_note'];
 
     protected $attributes = ['snapshot_revision' => 0];
 
@@ -63,6 +64,21 @@ class PracticeSession extends Model
     public function generation(): BelongsTo
     {
         return $this->belongsTo(Generation::class);
+    }
+
+    /**
+     * Saves the Session Note, its own save apart from the phone's uploads, which stop once the
+     * session has ended. The last save wins, and an empty one clears it.
+     *
+     * @throws ValidationException before the session has ended
+     */
+    public function writeNote(?string $note): void
+    {
+        if (! in_array($this->status, [PracticeSessionStatus::Completed, PracticeSessionStatus::Abandoned], true)) {
+            throw ValidationException::withMessages(['session_note' => 'Write a Session Note once the Practice Session is over.']);
+        }
+        $note = trim($note ?? '');
+        $this->update(['session_note' => $note === '' ? null : $note]);
     }
 
     /** A planned session whose date has passed unplayed. It isn't stored. */
