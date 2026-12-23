@@ -32,20 +32,15 @@ const LINK_BUTTON = 'no-underline hover:no-underline';
  */
 export default function Home({ baseline, trend_rounds, categories, total, weekly_plan, today, next_session, recent_rounds, losing_bands }: Props) {
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
             <Head title="Home" />
             {trend_rounds.length === 0 ? (
-                <Card className="sm:col-span-2 lg:col-span-12">
-                    <Card.Header>
-                        <Card.Title>Strokes Gained</Card.Title>
-                        <Card.Description>No Rounds yet. Enter a Round to see where you stand in each SG Category.</Card.Description>
-                    </Card.Header>
-                    <Card.Footer>
-                        <Link href="/rounds/create" className={buttonVariants({ variant: 'secondary', className: LINK_BUTTON })}>
-                            Enter a Round
-                        </Link>
-                    </Card.Footer>
-                </Card>
+                <Panel title="Strokes Gained" className="col-span-2 lg:col-span-12">
+                    <p className="text-muted">No Rounds yet. Enter a Round to see where you stand in each SG Category.</p>
+                    <Link href="/rounds/create" className={buttonVariants({ variant: 'secondary', className: `mt-4 ${LINK_BUTTON}` })}>
+                        Enter a Round
+                    </Link>
+                </Panel>
             ) : (
                 <SgCards baseline={baseline!} rounds={trend_rounds} categories={categories} total={total} />
             )}
@@ -90,7 +85,7 @@ function SgCards({ baseline, rounds, categories, total }: { baseline: string; ro
 
     return (
         <>
-            <TrendsLink className="sm:col-span-2 lg:col-span-4">
+            <TrendsLink className="col-span-2 lg:col-span-4">
                 <Card.Header>
                     <Card.Title>Strokes Gained, last {rounds.length === 1 ? 'Round' : `${rounds.length} Rounds`}</Card.Title>
                 </Card.Header>
@@ -126,7 +121,7 @@ function SgCards({ baseline, rounds, categories, total }: { baseline: string; ro
 /** A whole card that opens Trends. */
 function TrendsLink({ className, children }: { className: string; children: ReactNode }) {
     return (
-        <Link href="/trends" className={`${className} block rounded-[24px] text-foreground no-underline hover:no-underline`}>
+        <Link href="/trends" className={`${className} block h-full w-full rounded-[24px] text-foreground no-underline hover:no-underline`}>
             <Card className="h-full transition-colors hover:bg-surface-secondary">{children}</Card>
         </Link>
     );
@@ -136,7 +131,7 @@ function TrendsLink({ className, children }: { className: string; children: Reac
 function WeekCard({ plan, today }: { plan: WeeklyPlanData | null; today: string }) {
     if (!plan) {
         return (
-            <Panel title="This week" className="sm:col-span-2 lg:col-span-8">
+            <Panel title="This week" className="col-span-2 lg:col-span-8">
                 <p className="text-muted">No Weekly Plan yet. Plan which days you'll practise, and gtrack shares the time by where you lose strokes.</p>
                 <Link href="/practice" className={buttonVariants({ variant: 'secondary', className: `mt-4 ${LINK_BUTTON}` })}>
                     Plan your week
@@ -148,7 +143,7 @@ function WeekCard({ plan, today }: { plan: WeeklyPlanData | null; today: string 
     const open = plan.days.some((day) => day.date === today) ? today : plan.starts_on;
 
     return (
-        <Panel title="This week" action={<TextLink href="/practice">See Weekly Plan</TextLink>} className="sm:col-span-2 lg:col-span-8">
+        <Panel title="This week" action={<TextLink href="/practice">See Weekly Plan</TextLink>} className="col-span-2 lg:col-span-8">
             <WeekStrip
                 days={plan.days.map(({ date, state, session }) => ({ date, state, minutes: session?.minutes ?? null }))}
                 today={today}
@@ -161,7 +156,7 @@ function WeekCard({ plan, today }: { plan: WeeklyPlanData | null; today: string 
 
 /** Row two, second: the Practice Session In Progress, or the next Planned one. Both are played on the phone. */
 function NextSessionCard({ session, plan, today }: { session: PracticeSessionData | null; plan: WeeklyPlanData | null; today: string }) {
-    const className = 'sm:col-span-2 lg:col-span-4';
+    const className = 'col-span-2 lg:col-span-4';
 
     if (!session) {
         return (
@@ -214,7 +209,7 @@ function NextSessionCard({ session, plan, today }: { session: PracticeSessionDat
 /** Row three, first: the 5 most recent Rounds on any Baseline, each opening its own page. */
 function RecentRounds({ rounds }: { rounds: RecentRoundData[] }) {
     return (
-        <Panel title="Recent Rounds" action={rounds.length > 0 && <TextLink href="/rounds">All Rounds</TextLink>} className="sm:col-span-2 lg:col-span-7">
+        <Panel title="Recent Rounds" action={rounds.length > 0 && <TextLink href="/rounds">All Rounds</TextLink>} className="col-span-2 lg:col-span-7">
             {rounds.length === 0 ? (
                 <p className="text-muted">No Rounds yet. Your last 5 will show here.</p>
             ) : (
@@ -223,7 +218,7 @@ function RecentRounds({ rounds }: { rounds: RecentRoundData[] }) {
                         <li key={round.id}>
                             <Link
                                 href={`/rounds/${round.id}`}
-                                className="flex items-center justify-between gap-3 rounded-[18px] bg-surface-secondary px-4 py-3 text-foreground no-underline hover:bg-surface-tertiary hover:no-underline"
+                                className="flex w-full items-center justify-between gap-3 rounded-[18px] bg-surface-secondary px-4 py-3 text-foreground no-underline hover:bg-surface-tertiary hover:no-underline"
                             >
                                 <span className="min-w-0">
                                     <span className="block truncate font-bold">{round.course_name}</span>
@@ -247,7 +242,7 @@ function LosingBands({ bands, categories, hasRounds }: { bands: LosingBandData[]
     const anyBands = categories.some((trend) => trend.bands.some((band) => band.value !== null));
 
     return (
-        <Panel title="Where you lose strokes" className="sm:col-span-2 lg:col-span-5">
+        <Panel title="Where you lose strokes" className="col-span-2 lg:col-span-5">
             {bands.length === 0 ? (
                 <p className="text-muted">
                     {!hasRounds

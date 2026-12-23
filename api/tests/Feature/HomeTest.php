@@ -101,6 +101,16 @@ it('shows a Planned session dated today as the next one', function () {
     $this->get('/')->assertInertia(fn (Assert $page) => $page->where('next_session.date', now()->toDateString()));
 });
 
+it('opens the next Planned session on its own page, with what it holds', function () {
+    planWeek(golfer(), [0]);
+    $id = $this->get('/')->viewData('page')['props']['next_session']['id'];
+
+    $this->get("/practice-sessions/{$id}")->assertInertia(fn (Assert $page) => $page
+        ->component('practice-sessions/show')
+        ->where('practice_session.status', 'planned')
+        ->has('practice_session.items'));
+});
+
 it('sends no next Practice Session when the Weekly Plan has nothing left from today on', function () {
     planWeek(golfer(), [0]);
     $this->travelTo(now()->addDay());
