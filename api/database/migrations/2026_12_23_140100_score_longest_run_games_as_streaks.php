@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Club Climb, Short Clock and Reverse Ladder are scored by their longest run, but went in as
+ * Club Climb, Short Clock and Reverse Ladder are scored by their best Streak, but went in as
  * counter Games, so the phone saved their total hits. Every version becomes a Streak Game in
  * place, and their saved scores, which counted the wrong thing, are deleted. Nobody but the
  * developers had played them yet.

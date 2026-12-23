@@ -5,7 +5,7 @@ use App\Models\Game;
 /** A Streak Game as the editor posts it: 10 balls, no goal unless one is given. */
 function streakFields(array $overrides = []): array
 {
-    return gameFields(['score_entry' => 'streak', 'scoring' => 'Your longest run of hits in a row.', 'goal' => null, ...$overrides]);
+    return gameFields(['score_entry' => 'streak', 'scoring' => 'Your best Streak.', 'goal' => null, ...$overrides]);
 }
 
 /** The standard Levels, with this Level's own goal. */
@@ -55,7 +55,7 @@ it('fixes each Session Item\'s goal when the Practice Session starts: its Level\
     'Level 3' => ['4.0', 3, 20],
 ]);
 
-/** The migration that made the three longest-run Games Streak Games. */
+/** The migration that made Club Climb, Short Clock and Reverse Ladder Streak Games. */
 function streakGamesMigration(): object
 {
     return require database_path('migrations/2026_12_23_140100_score_longest_run_games_as_streaks.php');

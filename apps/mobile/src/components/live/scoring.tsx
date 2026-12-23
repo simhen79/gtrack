@@ -2,7 +2,14 @@ import type { SessionItemData } from '@gtrack/types';
 import { PressableFeedback } from 'heroui-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { ballsDone, elapsed, streak, total, type ItemProgress } from '@/lib/live-session';
+import {
+  ballLabel,
+  ballsDone,
+  elapsed,
+  streak,
+  total,
+  type ItemProgress,
+} from '@/lib/live-session';
 import { fonts } from '@/lib/theme';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
@@ -120,8 +127,8 @@ const MANY_BALLS = 20;
 const PIP_WINDOW = 10;
 
 /**
- * A pip per ball: a hit filled, a Miss hollow and crossed, a pad value written in. Past 20
- * balls only the last 10 pips show, up to the ball being played.
+ * A pip per ball: a hit filled, a Miss hollow and crossed, a pad value written in. Past
+ * MANY_BALLS balls only the last PIP_WINDOW pips show, up to the ball being played.
  */
 function BallPips({ item, progress }: { item: SessionItemData; progress: ItemProgress }) {
   const balls = item.balls ?? 0;
@@ -171,11 +178,7 @@ function BallPips({ item, progress }: { item: SessionItemData; progress: ItemPro
         })}
       </View>
       <Text className="text-[16px] text-muted" style={[{ fontFamily: fonts.bold }, tabular]}>
-        {goalReached
-          ? `Goal of ${item.goal} reached`
-          : played < balls
-            ? `Ball ${played + 1} of ${balls}`
-            : `All ${balls} balls in`}
+        {ballLabel(item, progress)}
       </Text>
     </View>
   );
@@ -266,18 +269,18 @@ function CounterBody({
   scoring: Scoring;
 }) {
   const full = ballsDone(item, progress);
-  const run = item.score_entry === 'streak' ? streak(progress) : null;
+  const streaks = item.score_entry === 'streak' ? streak(progress) : null;
   return (
     <>
       {/* Only the buttons score, so a stray touch never counts a ball. */}
       <View className="flex-1 items-center justify-center gap-3">
-        <BigNumber>{run ? run.current : total(progress)}</BigNumber>
-        {run && (
+        <BigNumber>{streaks ? streaks.current : total(progress)}</BigNumber>
+        {streaks && (
           <Text
             className="-mt-4 text-[22px] text-foreground"
             style={[{ fontFamily: fonts.bold }, tabular]}
           >
-            Best {run.best}
+            Best {streaks.best}
           </Text>
         )}
         <BallPips item={item} progress={progress} />

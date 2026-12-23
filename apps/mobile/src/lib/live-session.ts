@@ -113,7 +113,7 @@ export const total = (progress: ItemProgress) =>
 
 export const pad = (state: LiveSession, value: number) => ball(state, value);
 
-/** A Streak Game's hits in a row: the run it's on, which a Miss returns to 0, and the best. */
+/** A Streak Game's hits in a row: the current Streak, which a Miss returns to 0, and the best. */
 export const streak = (progress: ItemProgress) =>
   progress.balls.reduce(
     ({ current, best }, value) => {
@@ -122,6 +122,15 @@ export const streak = (progress: ItemProgress) =>
     },
     { current: 0, best: 0 },
   );
+
+/** The line under the pips: "Ball N of M", noting a reached goal, or that every ball is in. */
+export function ballLabel(item: SessionItemData, progress: ItemProgress): string {
+  const balls = item.balls ?? 0;
+  const played = progress.balls.length;
+  if (played >= balls) return `All ${balls} balls in`;
+  if (ballsDone(item, progress)) return `Ball ${played} of ${balls} · Goal of ${item.goal} reached`;
+  return `Ball ${played + 1} of ${balls}`;
+}
 
 /** The final score: the best Streak on a Streak Game, the total on any other. */
 const score = (item: SessionItemData, progress: ItemProgress) =>

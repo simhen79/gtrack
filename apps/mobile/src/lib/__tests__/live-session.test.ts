@@ -1,4 +1,5 @@
 import {
+  ballLabel,
   backOneHole,
   begin,
   cleared,
@@ -279,4 +280,15 @@ it('still finishes a counter Game with its total hits', () => {
   const state = play(oneGame({ score_entry: 'counter', balls: 4 }), ['hit', 'hit', 'miss', 'hit']);
 
   expect(finish(state, at(5)).progress[0]).toMatchObject({ done: true, score: 3 });
+});
+
+it('keeps "Ball N of M" under the pips, and says so once a Streak Game reaches its goal', () => {
+  let state = play(oneGame({ score_entry: 'streak', balls: 24, goal: 6 }), ['miss', 'hit']);
+  expect(ballLabel(state.items[0], state.progress[0])).toBe('Ball 3 of 24');
+
+  state = play(state, ['hit', 'hit', 'hit', 'hit', 'hit']);
+  expect(ballLabel(state.items[0], state.progress[0])).toBe('Ball 7 of 24 · Goal of 6 reached');
+
+  state = play(oneGame({ score_entry: 'counter', balls: 2 }), ['hit', 'miss']);
+  expect(ballLabel(state.items[0], state.progress[0])).toBe('All 2 balls in');
 });
