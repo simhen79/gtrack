@@ -113,7 +113,7 @@ class ContentFile
 
         $groups = DistanceGroup::where('sg_category', $category)->get();
         $groupIds = collect($item['distanceGroups'] ?? [])->map(fn (string $name) => $groups
-            ->first(fn (DistanceGroup $group) => $group->min_metres.($group->max_metres === null ? '+' : "-{$group->max_metres}") === $name)?->id
+            ->first(fn (DistanceGroup $group) => self::groupName($group) === $name)?->id
             ?? throw ValidationException::withMessages(['distance_group_ids' => "{$category->label()} has no distance group {$name}."]));
 
         return [
@@ -128,6 +128,12 @@ class ContentFile
             'feature_ids' => $featureIds->all(),
             'distance_group_ids' => $groupIds->all(),
         ];
+    }
+
+    /** A distance group as the content format names it, such as "100-150" or "5+". */
+    public static function groupName(DistanceGroup $group): string
+    {
+        return $group->min_metres.($group->max_metres === null ? '+' : "-{$group->max_metres}");
     }
 
     /**

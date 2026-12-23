@@ -27,6 +27,8 @@ import { useFocusFirstError } from '../../lib/forms';
 type Props = {
     /** Off at the admin's monthly cap, or while the LLM is switched off. */
     llm_drafting: boolean;
+    /** LLM drafting is off because this month's spending reached the admin's cap. */
+    ai_limit_reached: boolean;
     generation: DraftGenerationData | null;
     facilities: FacilityData[];
     category_facilities: Record<SgCategory, string[]>;
@@ -49,7 +51,7 @@ const POLL_MS = 2500;
  * Asks the LLM for a Draft of a new Game. While the Generation runs it polls; the server opens
  * the finished Draft on the review screen, or the page says why there's none.
  */
-export default function Draft({ llm_drafting, generation, facilities, category_facilities, distance_groups }: Props) {
+export default function Draft({ llm_drafting, ai_limit_reached, generation, facilities, category_facilities, distance_groups }: Props) {
     const form = useForm<DraftForm>({
         request_id: '',
         sg_category: 'approach',
@@ -58,7 +60,7 @@ export default function Draft({ llm_drafting, generation, facilities, category_f
         idea: '',
     });
     const onError = useFocusFirstError();
-    // Refused at the cap: not a field of the form.
+    // Refused at the cap or with the LLM off: not a field of the form.
     const llmError = (form.errors as Partial<Record<string, string>>).llm;
     const running = generation?.status === 'pending' || generation?.status === 'running';
 
@@ -129,9 +131,12 @@ export default function Draft({ llm_drafting, generation, facilities, category_f
                     <Alert status="default">
                         <Alert.Indicator />
                         <Alert.Content>
-                            <Alert.Title>AI limit reached</Alert.Title>
+                            <Alert.Title>{ai_limit_reached ? 'AI limit reached' : 'LLM switched off'}</Alert.Title>
                             <Alert.Description className="text-[13px] text-muted">
-                                This month’s AI drafting is used up, so the LLM can’t write a Draft. You can still write a Game by hand.
+                                {ai_limit_reached
+                                    ? 'This month’s AI drafting is used up, so the LLM can’t write a Draft.'
+                                    : 'The LLM is switched off on this server, so it can’t write a Draft.'}{' '}
+                                You can still write a Game by hand.
                             </Alert.Description>
                         </Alert.Content>
                     </Alert>
@@ -162,7 +167,7 @@ export default function Draft({ llm_drafting, generation, facilities, category_f
                 )}
 
                 {llmError && (
-                    <Alert status="danger">
+                    <Alert status="warning">
                         <Alert.Indicator />
                         <Alert.Content>
                             <Alert.Description>{llmError}</Alert.Description>

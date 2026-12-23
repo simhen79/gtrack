@@ -4,7 +4,6 @@ namespace App\Jobs;
 
 use App\Enums\GenerationStatus;
 use App\Llm\GameDrafter;
-use App\Llm\Usage;
 use App\Models\GameVersion;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -32,8 +31,9 @@ class DraftGame implements ShouldQueue
         }
         $generation->update(['status' => GenerationStatus::Running]);
 
-        if (! Usage::enabled() || Usage::capReached()) {
-            $generation->fail('This month’s AI drafting is used up. Write the Game by hand instead.');
+        $unavailable = GameDrafter::unavailable();
+        if ($unavailable !== null) {
+            $generation->fail($unavailable);
 
             return;
         }

@@ -12,6 +12,7 @@ use App\Enums\SgCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DraftRequest;
 use App\Jobs\DraftGame;
+use App\Llm\GameDrafter;
 use App\Llm\Usage;
 use App\Models\GameVersion;
 use App\Models\Generation;
@@ -28,8 +29,8 @@ class DraftsController extends Controller
     /**
      * The drafting page: the request form, or the LLM Draft Generation it's waiting on. A
      * finished one opens its Draft on the review screen, the Catalogue's Draft pane with Edit,
-     * Approve and Delete; a failed one says why. At the admin's cap LLM drafting is off, and
-     * writing a Game by hand is still there.
+     * Approve and Delete; a failed one says why. At the admin's cap, or while the LLM is switched
+     * off, LLM drafting is off, and writing a Game by hand is still there.
      */
     public function create(Request $request): Response|RedirectResponse
     {
@@ -42,7 +43,8 @@ class DraftsController extends Controller
         }
 
         return Inertia::render('admin/draft', [
-            'llm_drafting' => self::llmDrafting(),
+            'llm_drafting' => GameDrafter::unavailable() === null,
+            'ai_limit_reached' => Usage::enabled() && Usage::capReached(),
             'generation' => $generation === null ? null : DraftGenerationData::fromGeneration($generation),
             'facilities' => FacilityData::list(),
             'category_facilities' => SgCategory::facilityMap(),
@@ -56,8 +58,9 @@ class DraftsController extends Controller
         $requestId = $request->input('request_id');
         $generation = Generation::where('request_id', $requestId)->first();
         if ($generation === null) {
-            if (! self::llmDrafting()) {
-                throw ValidationException::withMessages(['llm' => 'This month’s AI drafting is used up. Write the Game by hand instead.']);
+            $unavailable = GameDrafter::unavailable();
+            if ($unavailable !== null) {
+                throw ValidationException::withMessages(['llm' => $unavailable]);
             }
             try {
                 $generation = Generation::create([
@@ -73,12 +76,6 @@ class DraftsController extends Controller
         }
 
         return to_route('admin.drafts.create', ['generation' => $generation->id]);
-    }
-
-    /** Whether the LLM can draft for this admin: it's switched on and their monthly cap isn't reached. */
-    private static function llmDrafting(): bool
-    {
-        return Usage::enabled() && ! Usage::capReached();
     }
 
     public function approve(string $draft, Publisher $publisher): RedirectResponse

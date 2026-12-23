@@ -97,6 +97,21 @@ it('retries a Draft that fails the checks once, telling the LLM why, then opens 
     GameDrafter::assertPrompted(fn ($prompt) => str_contains($prompt->prompt, 'A Game has five Levels or none.'));
 });
 
+it('retries a Draft with no Levels, since an LLM Draft includes all five', function () {
+    llmOn();
+    GameDrafter::fake([
+        draftedGame(['rules' => 'Pick two flags between 100 and 150 m. Alternate flags each ball. Land within 20 m of the flag.', 'levels' => []]),
+        draftedGame(),
+    ])->preventStrayPrompts();
+
+    $poll = $this->actingAs(admin())->post('/admin/drafts', draftRequest())->headers->get('Location');
+
+    $this->get($poll)->assertRedirect();
+    GameDrafter::assertPromptedTimes(2);
+    GameDrafter::assertPrompted(fn ($prompt) => str_contains($prompt->prompt, 'Give exactly five Levels.'));
+    expect(GameVersion::where('name', 'Two Flag Switch')->firstOrFail()->levels()->count())->toBe(5);
+});
+
 it('shows on screen why there\'s no Draft when the retry fails the checks too', function () {
     llmOn();
     $wrongWay = draftedGame();
@@ -143,13 +158,24 @@ it('switches LLM drafting off for an admin at their monthly cap, and leaves writ
 
     $this->actingAs($admin)->get('/admin/drafts/create')
         ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page->component('admin/draft')->where('llm_drafting', false)->where('generation', null));
-    $this->post('/admin/drafts', draftRequest())->assertSessionHasErrors('llm');
+        ->assertInertia(fn (Assert $page) => $page->component('admin/draft')->where('llm_drafting', false)->where('ai_limit_reached', true)->where('generation', null));
+    $this->post('/admin/drafts', draftRequest())->assertSessionHasErrors(['llm' => 'This month’s AI drafting is used up. Write the Game by hand instead.']);
     GameDrafter::assertNeverPrompted();
 
     $this->get('/admin/games/create')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->component('admin/game')->where('game', null));
+});
+
+it('says the LLM is switched off, not that the AI limit is reached, while there’s no API key', function () {
+    GameDrafter::fake()->preventStrayPrompts();
+
+    $this->actingAs(admin())->get('/admin/drafts/create')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('llm_drafting', false)->where('ai_limit_reached', false));
+    $this->post('/admin/drafts', draftRequest())
+        ->assertSessionHasErrors(['llm' => 'The LLM is switched off, so it can’t write a Draft. Write the Game by hand instead.']);
+    GameDrafter::assertNeverPrompted();
 });
 
 it('counts a Draft call against the admin’s own cap', function () {

@@ -91,6 +91,16 @@ class GameDrafter implements Agent, HasProviderOptions, HasStructuredOutput
         ])->withoutAdditionalProperties()->required()];
     }
 
+    /** Why the LLM can't draft for the current admin, or null when it can. */
+    public static function unavailable(): ?string
+    {
+        return match (true) {
+            ! Usage::enabled() => 'The LLM is switched off, so it can’t write a Draft. Write the Game by hand instead.',
+            Usage::capReached() => 'This month’s AI drafting is used up. Write the Game by hand instead.',
+            default => null,
+        };
+    }
+
     /**
      * Drafts the Game a Generation asked for.
      *
@@ -102,7 +112,7 @@ class GameDrafter implements Agent, HasProviderOptions, HasStructuredOutput
         $category = SgCategory::from($input['sg_category']);
         $facilities = Facility::with('features')->whereIn('id', $input['facility_ids'])->orderBy('position')->get();
         $group = DistanceGroup::find($input['distance_group_id'] ?? null);
-        $groupName = $group === null ? null : self::groupName($group);
+        $groupName = $group === null ? null : ContentFile::groupName($group);
         $prompt = json_encode([
             'sg_category' => $category->label(),
             'facilities' => $facilities->map(fn (Facility $facility) => [
@@ -110,7 +120,7 @@ class GameDrafter implements Agent, HasProviderOptions, HasStructuredOutput
                 'features' => $facility->features->pluck('key')->all(),
             ])->all(),
             'distance_groups' => $category->hasDistanceGroups()
-                ? DistanceGroup::where('sg_category', $category)->orderBy('position')->get()->map(self::groupName(...))->all()
+                ? DistanceGroup::where('sg_category', $category)->orderBy('position')->get()->map(ContentFile::groupName(...))->all()
                 : [],
             'distance_group_asked_for' => $groupName,
             'idea' => $input['idea'] ?? null,
@@ -164,6 +174,10 @@ class GameDrafter implements Agent, HasProviderOptions, HasStructuredOutput
         }
         if (! is_array($game) || ! is_array($game['levels'] ?? null) || ! is_array($game['facilities'] ?? null)) {
             return 'The answer wasn’t a Game in the shape asked for.';
+        }
+        // The publish check allows a Game with no Levels, but an LLM Draft comes with all five.
+        if ($game['levels'] === []) {
+            return 'Give exactly five Levels.';
         }
         $others = array_diff($game['facilities'], $facilityKeys);
         if ($others !== []) {
@@ -222,14 +236,8 @@ class GameDrafter implements Agent, HasProviderOptions, HasStructuredOutput
                 'rules' => $version->rules,
                 'scoring' => $version->scoring,
                 'score_entry' => $version->score_entry->value,
-                'distance_groups' => $version->distanceGroups->map(self::groupName(...))->all(),
+                'distance_groups' => $version->distanceGroups->map(ContentFile::groupName(...))->all(),
             ])
             ->all();
-    }
-
-    /** A distance group as the content format names it, such as "100-150" or "5+". */
-    private static function groupName(DistanceGroup $group): string
-    {
-        return $group->min_metres.($group->max_metres === null ? '+' : "-{$group->max_metres}");
     }
 }

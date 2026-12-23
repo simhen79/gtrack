@@ -65,7 +65,7 @@ What the golfer writes after a Practice Session, finished or ended early, about 
 _Avoid_: Comment, journal, reflection
 
 **Generation**:
-One run that chooses the Drills and Games for a Weekly Plan or an Unplanned Session.
+One run that chooses the Drills and Games for a Weekly Plan or an Unplanned Session, or that has the LLM write a Draft for an admin.
 _Avoid_: Build
 
 **Drill**:
