@@ -2,7 +2,7 @@ import type { SessionItemData } from '@gtrack/types';
 import { PressableFeedback } from 'heroui-native';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { elapsed, total, type ItemProgress } from '@/lib/live-session';
+import { ballsDone, elapsed, streak, total, type ItemProgress } from '@/lib/live-session';
 import { fonts } from '@/lib/theme';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
@@ -50,6 +50,7 @@ export function ScoringArea({
   if (item.score_entry === 'pad')
     return <PadBody item={item} progress={progress} scoring={scoring} />;
   if (item.score_entry === 'timer') return <TimerBody progress={progress} scoring={scoring} />;
+  // A Streak Game scores on the counter's Hit, Miss and Undo.
   return <CounterBody item={item} progress={progress} scoring={scoring} />;
 }
 
@@ -114,17 +115,28 @@ function BigNumber({
   );
 }
 
-/** A pip per ball: a hit filled, a Miss hollow and crossed, a pad value written in. */
+/** A Game with more than this many balls shows only the last 10 of its pips. */
+const MANY_BALLS = 20;
+const PIP_WINDOW = 10;
+
+/**
+ * A pip per ball: a hit filled, a Miss hollow and crossed, a pad value written in. Past 20
+ * balls only the last 10 pips show, up to the ball being played.
+ */
 function BallPips({ item, progress }: { item: SessionItemData; progress: ItemProgress }) {
   const balls = item.balls ?? 0;
   const played = progress.balls.length;
+  const first = balls > MANY_BALLS ? Math.max(0, Math.min(played + 1, balls) - PIP_WINDOW) : 0;
+  const shown = balls > MANY_BALLS ? PIP_WINDOW : balls;
+  const goalReached = item.score_entry === 'streak' && played < balls && ballsDone(item, progress);
   return (
     <View className="items-center gap-2">
       <View className="flex-row flex-wrap justify-center gap-2" style={{ maxWidth: 360 }}>
-        {Array.from({ length: balls }, (_, index) => {
+        {Array.from({ length: shown }, (_, offset) => {
+          const index = first + offset;
           const value = progress.balls[index];
           if (value === undefined) {
-            const current = index === played && !progress.done;
+            const current = index === played && !progress.done && !goalReached;
             return (
               <View
                 key={index}
@@ -159,7 +171,11 @@ function BallPips({ item, progress }: { item: SessionItemData; progress: ItemPro
         })}
       </View>
       <Text className="text-[16px] text-muted" style={[{ fontFamily: fonts.bold }, tabular]}>
-        {played < balls ? `Ball ${played + 1} of ${balls}` : `All ${balls} balls in`}
+        {goalReached
+          ? `Goal of ${item.goal} reached`
+          : played < balls
+            ? `Ball ${played + 1} of ${balls}`
+            : `All ${balls} balls in`}
       </Text>
     </View>
   );
@@ -249,12 +265,21 @@ function CounterBody({
   progress: ItemProgress;
   scoring: Scoring;
 }) {
-  const full = progress.balls.length >= (item.balls ?? 0);
+  const full = ballsDone(item, progress);
+  const run = item.score_entry === 'streak' ? streak(progress) : null;
   return (
     <>
       {/* Only the buttons score, so a stray touch never counts a ball. */}
       <View className="flex-1 items-center justify-center gap-3">
-        <BigNumber>{total(progress)}</BigNumber>
+        <BigNumber>{run ? run.current : total(progress)}</BigNumber>
+        {run && (
+          <Text
+            className="-mt-4 text-[22px] text-foreground"
+            style={[{ fontFamily: fonts.bold }, tabular]}
+          >
+            Best {run.best}
+          </Text>
+        )}
         <BallPips item={item} progress={progress} />
       </View>
       <Controls>
@@ -350,7 +375,7 @@ function FinishedBody({
     <>
       <View className="flex-1 items-center justify-center gap-3 px-6">
         <Text className="text-[15px] text-muted" style={{ fontFamily: fonts.bold }}>
-          Final score
+          {item.score_entry === 'streak' ? 'Best Streak' : 'Final score'}
         </Text>
         <BigNumber size={timed ? 'clock' : 'score'}>
           {progress.score === null ? '—' : timed ? clock(progress.score) : progress.score}

@@ -56,6 +56,7 @@ class ContentFile
             'score_better' => $game['score']['better'] ?? null,
             'score_entry' => $game['score']['entry'] ?? null,
             'pad_values' => $game['score']['padValues'] ?? [],
+            'goal' => $game['goal'] ?? null,
             'open' => $game['open'] ?? [],
             'levels' => collect($game['levels'] ?? [])
                 ->sortBy('level')
@@ -63,6 +64,7 @@ class ContentFile
                     'settings' => collect($level['settings'] ?? [])->map(fn ($value) => (string) $value)->all(),
                     'up' => $level['up'] ?? null,
                     'down' => $level['down'] ?? null,
+                    'goal' => $level['goal'] ?? null,
                 ])
                 ->values()->all(),
         ];

@@ -76,6 +76,10 @@ _Avoid_: Exercise
 A defined practice challenge with rules and a numeric score that can be compared over time.
 _Avoid_: Challenge, test, Round
 
+**Streak**:
+Hits in a row without a Miss, in one Game. A Streak Game is scored by its best Streak. The two scores in a row that move a Level aren't a Streak.
+_Avoid_: Run, chain, ladder
+
 **Variation**:
 A version of a Game that changes only its setup details or scenario, leaving its rules, scoring and difficulty unchanged.
 _Avoid_: Remix, new Game

@@ -32,6 +32,7 @@ class GameRequest extends FormRequest
             'scoring' => ['nullable', 'string', 'max:5000'],
             'score_better' => ['required', Rule::enum(ScoreBetter::class)],
             'score_entry' => ['required', Rule::enum(ScoreEntry::class)],
+            'goal' => $whole,
             'pad_values' => ['present', 'array', 'max:20'],
             'pad_values.*' => ['integer', 'between:-999,999'],
             'open' => ['present', 'array', 'max:10'],
@@ -49,6 +50,7 @@ class GameRequest extends FormRequest
             'levels.*.settings.*' => ['nullable', 'string', 'max:255'],
             'levels.*.up' => ['nullable', 'integer', 'between:-9999,9999'],
             'levels.*.down' => ['nullable', 'integer', 'between:-9999,9999'],
+            'levels.*.goal' => $whole,
         ];
     }
 
@@ -66,6 +68,7 @@ class GameRequest extends FormRequest
             'facility_ids' => 'Facilities',
             'levels.*.up' => 'up target',
             'levels.*.down' => 'down target',
+            'levels.*.goal' => 'goal',
         ];
     }
 }

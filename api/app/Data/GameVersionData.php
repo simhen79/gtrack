@@ -43,6 +43,8 @@ class GameVersionData extends Data
         public string $scoring,
         public ScoreBetter $score_better,
         public ScoreEntry $score_entry,
+        /** The number that completes it, such as 20 in a row; a Level can have its own. */
+        public ?int $goal,
         public ?string $source_concept,
         public ?string $source_url,
         public array $facility_ids,
@@ -77,6 +79,7 @@ class GameVersionData extends Data
             $version->scoring,
             $version->score_better,
             $version->score_entry,
+            $version->goal,
             $version->source_concept,
             $version->source_url,
             $version->facilities->modelKeys(),

@@ -138,7 +138,7 @@ games:
     secondsPerBall: null
     rules: "Lay out your clubs from sand wedge up to your longest iron or hybrid. Start with the sand wedge and pick a target that suits it: a flag, a sign or a patch of the range. When a ball first lands within {zone} m of its target, move up to the next club. A miss sends you back to the sand wedge. Stop after 12 balls."
     scoring: "Your longest climb: the most clubs cleared in a row without a miss."
-    score: { better: higher, entry: counter }
+    score: { better: higher, entry: streak }
     open: [scenario wording]
     levels:
       - { level: 1, settings: { zone: 20 }, up: 3, down: 1 }
@@ -483,7 +483,7 @@ games:
     secondsPerBall: null
     rules: "Put balls round a hole like the numbers on a clock, each {distance} m from it. Putt them in turn round the clock until you've hit 18 putts."
     scoring: "Your longest run of putts holed in a row."
-    score: { better: higher, entry: counter }
+    score: { better: higher, entry: streak }
     open: [hole choice, scenario wording]
     levels:
       - { level: 1, settings: { distance: 0.6 }, up: 13, down: 9 }
@@ -637,7 +637,7 @@ games:
     secondsPerBall: null
     rules: "Push a tee into the green about 9 m away. Your first putt must stop within {zone} m short of the tee, and each next putt within {zone} m short of the last ball without reaching it. A putt that fails starts a new ladder from the first putt. Stop after 12 putts."
     scoring: "Your longest ladder: the most putts in a row that kept to the rule."
-    score: { better: higher, entry: counter }
+    score: { better: higher, entry: streak }
     open: [scenario wording]
     levels:
       - { level: 1, settings: { zone: 0.9 }, up: 4, down: 2 }

@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * One entry in a Practice Session's order: the warm-up, a Drill or a Game. A Game's Level,
- * targets and wording are null until the session starts, and then never change.
+ * targets, goal and wording are null until the session starts, and then never change.
  */
 class SessionItem extends Model
 {
@@ -20,7 +20,7 @@ class SessionItem extends Model
 
     protected $fillable = [
         'position', 'kind', 'sg_category', 'facility_id', 'minutes', 'balls', 'game_id',
-        'game_version_id', 'drill_id', 'variation_id', 'picked_for_focus', 'started_at', 'level', 'up', 'down', 'wording',
+        'game_version_id', 'drill_id', 'variation_id', 'picked_for_focus', 'started_at', 'level', 'up', 'down', 'goal', 'wording',
     ];
 
     protected function casts(): array
@@ -36,6 +36,7 @@ class SessionItem extends Model
             'level' => 'integer',
             'up' => 'integer',
             'down' => 'integer',
+            'goal' => 'integer',
         ];
     }
 

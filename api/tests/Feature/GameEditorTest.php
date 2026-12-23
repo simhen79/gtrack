@@ -16,7 +16,7 @@ it('writes a Game by hand on one screen and publishes it as v1 with its five Lev
         ->and($game['origin'])->toBe('hand_written')
         ->and($game['open'])->toBe(['target order'])
         ->and($game['levels'])->toHaveCount(5)
-        ->and($game['levels'][0])->toBe(['level' => 1, 'settings' => ['zone' => '30'], 'up' => 6, 'down' => 2])
+        ->and($game['levels'][0])->toBe(['level' => 1, 'settings' => ['zone' => '30'], 'up' => 6, 'down' => 2, 'goal' => null])
         ->and($game['levels'][4]['settings'])->toBe(['zone' => '10']);
 
     $this->actingAs(admin())->get("/admin/games/{$game['game_id']}/edit")
@@ -222,7 +222,7 @@ it('saves a published Game’s Level settings and targets in place, with no new 
     $game = $this->actingAs(golfer())->getJson('/api/catalogue')->assertJsonCount(1, 'games')->json('games.0');
     expect($game['version'])->toBe(1)
         ->and($game['published_at'])->toStartWith('2027-03-03')
-        ->and($game['levels'][2])->toBe(['level' => 3, 'settings' => ['zone' => '18'], 'up' => 7, 'down' => 3]);
+        ->and($game['levels'][2])->toBe(['level' => 3, 'settings' => ['zone' => '18'], 'up' => 7, 'down' => 3, 'goal' => null]);
 
     $this->actingAs(admin())->get("/admin/games/{$gameId}/edit")->assertInertia(fn (Assert $page) => $page
         ->where('game.version', 1)

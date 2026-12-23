@@ -73,6 +73,7 @@ class Starter
             'level' => $row?->level,
             'up' => $row?->up,
             'down' => $row?->down,
+            'goal' => $levels->goal($version),
             'wording' => $levels->wording($version, $item->variation),
         ])->save();
     }

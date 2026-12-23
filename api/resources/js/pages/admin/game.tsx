@@ -33,7 +33,8 @@ type Props = {
     distance_groups: DistanceGroupData[];
 };
 
-type LevelRow = { settings: Record<string, string>; up: number | null; down: number | null };
+/** A Level's own goal takes the place of the Game's; null keeps the Game's. */
+type LevelRow = { settings: Record<string, string>; up: number | null; down: number | null; goal: number | null };
 
 type GameForm = {
     name: string;
@@ -45,6 +46,8 @@ type GameForm = {
     scoring: string;
     score_better: ScoreBetter;
     score_entry: ScoreEntry;
+    /** The number that completes the Game, such as 20 in a row. */
+    goal: number | null;
     /** As typed, such as "0, 1, 2, 3"; sent as numbers. */
     pad_values: string;
     open: string[];
@@ -77,15 +80,28 @@ const VERSIONED: { field: keyof GameForm; label: string }[] = [
 ];
 
 /** The page's fields from the top, so the bar names the same problem the form moves to. */
-const FIELD_ORDER = ['name', 'levels', 'rules', 'scoring', 'balls', 'facility_ids', 'feature_ids', 'sg_category', 'score', 'pad_values', 'distance_group_ids'];
+const FIELD_ORDER = [
+    'name',
+    'levels',
+    'rules',
+    'scoring',
+    'balls',
+    'facility_ids',
+    'feature_ids',
+    'sg_category',
+    'score',
+    'pad_values',
+    'goal',
+    'distance_group_ids',
+];
 
 /** A message the page writes itself, sized and inset like HeroUI's FieldError so every message matches. */
 const MESSAGE = 'px-1 text-xs text-danger';
 
 /**
  * The fields whose change answers a publish problem, so its message goes as the admin fixes it: balls or
- * minutes answer either, a wrong-way target is fixed from either target or the better score, and a Level
- * setting or the Levels count can go when the rules drop the placeholder.
+ * minutes answer either, a wrong-way target is fixed from either target or the better score, a goal past
+ * the balls from either, and a Level setting or the Levels count can go when the rules drop the placeholder.
  */
 function answeredBy(key: string): string[] {
     const target = key.match(/^levels\.(\d+)\.(up|down)$/);
@@ -95,7 +111,17 @@ function answeredBy(key: string): string[] {
     if (/^levels\.\d+\.settings\./.test(key)) {
         return [key, 'rules'];
     }
-    return { balls: ['balls', 'estimated_minutes'], levels: ['levels', 'rules'], feature_ids: ['feature_ids', 'facility_ids'] }[key] ?? [key];
+    if (/^levels\.\d+\.goal$/.test(key)) {
+        return [key, 'balls'];
+    }
+    return (
+        {
+            balls: ['balls', 'estimated_minutes', 'score_entry'],
+            goal: ['goal', 'balls'],
+            levels: ['levels', 'rules'],
+            feature_ids: ['feature_ids', 'facility_ids'],
+        }[key] ?? [key]
+    );
 }
 
 /** The value at a problem's path, such as `levels.2.up`; a path into a typed string, such as `pad_values.2`, stops at the string. */
@@ -118,6 +144,7 @@ function fromVersion(game: GameVersionData | null): GameForm {
         scoring: game?.scoring ?? '',
         score_better: game?.score_better ?? 'higher',
         score_entry: game?.score_entry ?? 'counter',
+        goal: game?.goal ?? null,
         pad_values: game?.pad_values.join(', ') ?? '',
         open: game?.open ?? [],
         source_concept: game?.source_concept ?? '',
@@ -125,7 +152,7 @@ function fromVersion(game: GameVersionData | null): GameForm {
         facility_ids: game?.facility_ids ?? [],
         feature_ids: game?.feature_ids ?? [],
         distance_group_ids: game?.distance_group_ids ?? [],
-        levels: game?.levels.map(({ settings, up, down }) => ({ settings, up, down })) ?? [],
+        levels: game?.levels.map(({ settings, up, down, goal }) => ({ settings, up, down, goal })) ?? [],
     };
 }
 
@@ -172,7 +199,7 @@ export default function Game({ game, earlier_versions, facilities, category_faci
           ? `Publishes this Draft as v${game.version} once it passes every publish check.`
           : changes.length > 0
             ? `Changing the ${list(changes)} publishes v${published.version + 1}, replacing v${published.version} (published ${day(published.published_at!)}). Earlier scores stay, labelled v${published.version}.`
-            : `Level settings, targets and everything under “Saved in place” save into v${published.version}, with no new version.`;
+            : `Level settings, targets, goals and everything under “Saved in place” save into v${published.version}, with no new version.`;
 
     const problems = Object.entries(errors)
         .filter((entry): entry is [string, string] => entry[1] !== undefined)
@@ -307,7 +334,7 @@ export default function Game({ game, earlier_versions, facilities, category_faci
                             onAdd={() =>
                                 form.setData(
                                     'levels',
-                                    [1, 2, 3, 4, 5].map(() => ({ settings: {}, up: null, down: null })),
+                                    [1, 2, 3, 4, 5].map(() => ({ settings: {}, up: null, down: null, goal: null })),
                                 )
                             }
                             onRemove={() => form.setData('levels', [])}
@@ -424,6 +451,7 @@ export default function Game({ game, earlier_versions, facilities, category_faci
                                         ['counter', 'Counter'],
                                         ['pad', 'Points pad'],
                                         ['timer', 'Timer'],
+                                        ['streak', 'Streak'],
                                     ]}
                                     onChange={(value) => form.setData('score_entry', value as ScoreEntry)}
                                 />
@@ -440,6 +468,18 @@ export default function Game({ game, earlier_versions, facilities, category_faci
                                     <FieldError>{errorFor('pad_values')}</FieldError>
                                 </TextField>
                             )}
+                            <Whole
+                                label="Goal"
+                                description={
+                                    data.score_entry === 'streak'
+                                        ? 'Optional: the Streak that completes it, up to the balls. A Level can set its own.'
+                                        : 'Optional: the number that completes it. A Level can set its own.'
+                                }
+                                value={data.goal}
+                                isInvalid={'goal' in errors}
+                                error={errors.goal}
+                                onChange={(value) => form.setData('goal', value)}
+                            />
 
                             {groups.length > 0 && (
                                 <Section label="Distance groups" error={errorFor('distance_group_ids')}>
@@ -508,7 +548,8 @@ function list(items: string[]): string {
 
 /**
  * The five Level rows: a column per rules placeholder, in the order the rules use them, then the up and
- * down targets and the rules as read at that Level (from tablet width, where there's room).
+ * down targets, an optional goal of the Level's own, and the rules as read at that Level (from tablet
+ * width, where there's room).
  */
 function Levels(props: {
     rules: string;
@@ -551,6 +592,7 @@ function Levels(props: {
                             ))}
                             <th className="px-2 font-medium">Up at</th>
                             <th className="px-2 font-medium">Down at</th>
+                            <th className="px-2 font-medium">Goal</th>
                             <th className="hidden px-3 font-medium md:table-cell">Reads as</th>
                         </tr>
                     </thead>
@@ -584,6 +626,15 @@ function Levels(props: {
                                         />
                                     </td>
                                 ))}
+                                <td className="w-28 px-2 py-2">
+                                    <Whole
+                                        label={`Level ${index + 1} goal`}
+                                        hideLabel
+                                        value={level.goal}
+                                        isInvalid={`levels.${index}.goal` in errors}
+                                        onChange={(value) => props.onChange(index, { goal: value })}
+                                    />
+                                </td>
                                 <td className="hidden max-w-md px-3 py-2 text-[13px] text-muted md:table-cell">{rulesAt(rules, level.settings)}</td>
                             </tr>
                         ))}

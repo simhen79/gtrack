@@ -101,6 +101,7 @@ level: number,
 settings: Record<string, string>,
 up: number | null,
 down: number | null,
+goal: number | null,
 };
 export type GameOrigin = 'llm' | 'hand_written' | 'first_load';
 export type GameStatus = 'draft' | 'published' | 'retired';
@@ -119,6 +120,7 @@ rules: string,
 scoring: string,
 score_better: ScoreBetter,
 score_entry: ScoreEntry,
+goal: number | null,
 source_concept: string | null,
 source_url: string | null,
 facility_ids: string[],
@@ -317,7 +319,7 @@ id: string,
 name: string,
 };
 export type ScoreBetter = 'higher' | 'lower';
-export type ScoreEntry = 'counter' | 'pad' | 'timer';
+export type ScoreEntry = 'counter' | 'pad' | 'timer' | 'streak';
 export type SessionCategoryData = {
 sg_category: SgCategory,
 minutes: number,
@@ -355,6 +357,7 @@ level: number | null,
 starting_level: boolean,
 up: number | null,
 down: number | null,
+goal: number | null,
 score_better: ScoreBetter | null,
 wording: string | null,
 scoring: string | null,

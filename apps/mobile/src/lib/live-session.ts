@@ -79,10 +79,18 @@ export function open(state: LiveSession, index: number, now: Date): LiveSession 
     : moved;
 }
 
+/**
+ * Whether the Game takes no more balls: every ball is in, or a Streak Game's current Streak
+ * has reached its goal. Either way it can be finished, and Undo still works.
+ */
+export const ballsDone = (item: SessionItemData, progress: ItemProgress) =>
+  progress.balls.length >= (item.balls ?? 0) ||
+  (item.score_entry === 'streak' && item.goal !== null && streak(progress).current >= item.goal);
+
 const ball = (state: LiveSession, value: Ball): LiveSession => {
   const item = state.items[state.current];
   const progress = state.progress[state.current];
-  if (progress.done || progress.balls.length >= (item.balls ?? 0)) return state;
+  if (progress.done || ballsDone(item, progress)) return state;
   return change(state, { balls: [...progress.balls, value] });
 };
 
@@ -105,17 +113,31 @@ export const total = (progress: ItemProgress) =>
 
 export const pad = (state: LiveSession, value: number) => ball(state, value);
 
+/** A Streak Game's hits in a row: the run it's on, which a Miss returns to 0, and the best. */
+export const streak = (progress: ItemProgress) =>
+  progress.balls.reduce(
+    ({ current, best }, value) => {
+      const next = value === 'hit' ? current + 1 : 0;
+      return { current: next, best: Math.max(best, next) };
+    },
+    { current: 0, best: 0 },
+  );
+
+/** The final score: the best Streak on a Streak Game, the total on any other. */
+const score = (item: SessionItemData, progress: ItemProgress) =>
+  item.score_entry === 'streak' ? streak(progress).best : total(progress);
+
 /**
- * Finishes the Session Item on screen. A counter or pad Game finishes once every ball is in,
- * with its total as the final score; the warm-up and Drills have no score.
+ * Finishes the Session Item on screen. A counter, pad or Streak Game finishes once it takes no
+ * more balls, with its total or best Streak as the final score; the warm-up and Drills have no score.
  */
 export function finish(state: LiveSession, now: Date): LiveSession {
   const item = state.items[state.current];
   const progress = state.progress[state.current];
   if (progress.done) return state;
   if (item.kind !== 'game') return change(state, { done: true });
-  if (item.score_entry === 'timer' || progress.balls.length < (item.balls ?? 0)) return state;
-  return change(state, { done: true, score: total(progress), playedAt: now.toISOString() });
+  if (item.score_entry === 'timer' || !ballsDone(item, progress)) return state;
+  return change(state, { done: true, score: score(item, progress), playedAt: now.toISOString() });
 }
 
 /** Return Putt 18 starts its clock with the first putt. */
