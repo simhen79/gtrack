@@ -6,6 +6,7 @@ use App\Enums\Club;
 use App\Models\Concerns\BelongsToGolfer;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /** One club in the golfer's Bag. */
 class BagClub extends Model
@@ -30,15 +31,17 @@ class BagClub extends Model
     }
 
     /**
-     * Replaces the golfer's Bag with these clubs.
+     * Replaces the golfer's Bag with these clubs, all at once.
      *
      * @param  list<Club>  $clubs
      */
     public static function replaceBag(array $clubs): void
     {
-        self::query()->delete();
-        foreach ($clubs as $club) {
-            self::create(['club' => $club]);
-        }
+        DB::transaction(function () use ($clubs) {
+            self::query()->delete();
+            foreach ($clubs as $club) {
+                self::create(['club' => $club]);
+            }
+        });
     }
 }
