@@ -44,7 +44,7 @@ function rowsOwnedBy(User $user): array
 }
 
 /**
- * A Baseline, a Round on it with advanced stats, settings defaulting to it, a Variation
+ * A Baseline added to the list, a Round on it with advanced stats, settings defaulting to it, a Variation
  * written for them, and a Practice Session with a Focus playing it, as a golfer builds them up.
  */
 function withGolferData(User $user): User
@@ -102,6 +102,17 @@ it('deletes every row the golfer owns and leaves shared rows and other golfers a
         ->and(rowsOwnedBy($golfer))->toBe([])
         ->and(rowsOwnedBy($other))->toBe($otherRows)
         ->and(Role::pluck('name')->sort()->values()->all())->toBe(['admin', 'golfer']);
+});
+
+it('keeps every Baseline when a golfer deletes their account, even one only their Rounds used', function () {
+    $golfer = withGolferData(golfer());
+    $this->actingAs(admin());
+    $before = adminBaselines();
+
+    $this->actingAs($golfer)->delete('/settings/account', ['confirm' => true])->assertRedirect('/login');
+
+    $this->actingAs(admin());
+    expect(adminBaselines())->toBe($before)->toHaveCount(8);
 });
 
 it('rejects the deleted account\'s web session and phone token', function () {

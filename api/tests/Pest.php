@@ -244,6 +244,7 @@ function roundFields(array $overrides = []): array
         'sg_approach' => '-2.10',
         'sg_short_game' => '0.40',
         'sg_putting' => '1.05',
+        'baseline_id' => Baseline::where('is_default', true)->value('id'),
         ...$overrides,
     ];
 }
@@ -251,7 +252,7 @@ function roundFields(array $overrides = []): array
 /** Saves a Round through the form and returns its id, as the list shows it. */
 function enterRound(array $overrides = []): string
 {
-    test()->post('/rounds', roundFields(['new_baseline' => 'Scratch', ...$overrides]))->assertSessionHasNoErrors();
+    test()->post('/rounds', roundFields($overrides))->assertSessionHasNoErrors();
 
     return test()->get('/rounds')->inertiaProps('rounds.0.id');
 }
@@ -529,10 +530,11 @@ function roundsOn(User $golfer, Baseline $baseline, array $putting, int $holes =
     return $rounds;
 }
 
+/** A Baseline on the shared list, added at its end if it isn't there, and optionally the golfer's default. */
 function baselineOf(User $golfer, string $name, bool $default = false): Baseline
 {
     app(CurrentGolfer::class)->set($golfer);
-    $baseline = Baseline::create(['name' => $name]);
+    $baseline = Baseline::firstOrCreate(['name' => $name]);
     if ($default) {
         Setting::sole()->update(['default_baseline_id' => $baseline->id]);
     }
@@ -574,4 +576,36 @@ function plannedVisit(PracticeGround $ground, int $day, array $facilities = ['ra
         'facility_ids' => array_map(facilityId(...), $facilities),
         'sg_categories' => $picked,
     ];
+}
+
+/** The admin list as name => [retired, list default], in list order. */
+function adminBaselines(): array
+{
+    return collect(test()->get('/admin/baselines')->inertiaProps('baselines'))
+        ->mapWithKeys(fn (array $baseline) => [$baseline['name'] => [$baseline['retired'], $baseline['is_default']]])
+        ->all();
+}
+
+/** A Baseline on the shared list, by name. */
+function baseline(string $name): Baseline
+{
+    return Baseline::where('name', $name)->firstOrFail();
+}
+
+/** Retires a Baseline on the shared list, as an admin would. */
+function retireBaseline(string $name): Baseline
+{
+    return tap(baseline($name), fn (Baseline $baseline) => $baseline->forceFill(['retired_at' => now()])->save());
+}
+
+/** Round entry's Baselines by name, in the order it lists them. */
+function roundEntryBaselines(string $url = '/rounds/create'): array
+{
+    return collect(test()->get($url)->inertiaProps('baselines'))->pluck('name')->all();
+}
+
+/** The admin list's names, in list order. */
+function adminBaselineNames(): array
+{
+    return collect(test()->get('/admin/baselines')->inertiaProps('baselines'))->pluck('name')->all();
 }

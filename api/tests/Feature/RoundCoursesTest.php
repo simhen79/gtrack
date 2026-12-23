@@ -34,10 +34,10 @@ it('offers the Courses with a word in their name or area starting with what\'s t
 
 it('refuses a Round with no Course, or a course name that matches none, under the Course field', function () {
     $this->actingAs(golfer())
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'course_id' => null, 'course_tee_id' => null]))
+        ->post('/rounds', roundFields(['course_id' => null, 'course_tee_id' => null]))
         ->assertSessionHasErrors(['course_id' => 'Pick a Course.']);
 
-    $this->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'course_id' => null, 'course_tee_id' => null, 'course_name' => ' Nowhere Links ']))
+    $this->post('/rounds', roundFields(['course_id' => null, 'course_tee_id' => null, 'course_name' => ' Nowhere Links ']))
         ->assertSessionHasErrors(['course_id' => 'No Course matches “Nowhere Links”. Only an admin adds Courses.']);
 
     $this->get('/rounds')->assertInertia(fn ($page) => $page->has('rounds', 0));
@@ -96,7 +96,7 @@ it('refuses a Tee from another Course under Tees', function () {
     $other = course('Houghton', 'Gauteng', ['Black' => [18, 72]]);
 
     $this->actingAs(golfer())
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'course_tee_id' => teeId($other, 'Black')]))
+        ->post('/rounds', roundFields(['course_tee_id' => teeId($other, 'Black')]))
         ->assertSessionHasErrors(['course_tee_id' => 'Pick one of this Course’s Tees.']);
 });
 

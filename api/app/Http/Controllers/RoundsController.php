@@ -43,8 +43,8 @@ class RoundsController extends Controller
         return $this->form(RoundFormData::carriedOver(
             now($settings->timezone)->toDateString(),
             Round::with('course.tees')->latest('played_on')->latest()->first(),
-            $settings->default_baseline_id,
-        ), $settings);
+            self::preselectedBaseline($settings)?->id,
+        ));
     }
 
     public function store(RoundRequest $request): RedirectResponse
@@ -60,7 +60,7 @@ class RoundsController extends Controller
 
     public function edit(Round $round): Response
     {
-        return $this->form(RoundFormData::fromRound($round->load('course.tees')), Setting::sole());
+        return $this->form(RoundFormData::fromRound($round->load('course.tees')));
     }
 
     public function update(RoundRequest $request, Round $round): RedirectResponse
@@ -82,15 +82,13 @@ class RoundsController extends Controller
         return to_route('rounds.index');
     }
 
-    private function form(RoundFormData $round, Setting $settings): Response
+    /** The pickable Baselines in list order, and the Round's own if it's since been retired. */
+    private function form(RoundFormData $round): Response
     {
         return Inertia::render('rounds/edit', [
             'round' => $round,
-            'baselines' => Baseline::orderBy('name')->get()->map(fn (Baseline $baseline) => new BaselineData(
-                $baseline->id,
-                $baseline->name,
-                $baseline->id === $settings->default_baseline_id,
-            )),
+            'baselines' => Baseline::where(fn ($query) => $query->pickable()->orWhere('id', $round->baseline_id))
+                ->inOrder()->get()->map(BaselineData::fromBaseline(...)),
             'sg_bands' => $this->sgBands(),
         ]);
     }
@@ -102,23 +100,19 @@ class RoundsController extends Controller
     }
 
     /**
-     * The validated Round, with a Baseline added inline when the golfer typed a new one.
-     * Their first Baseline becomes their default.
-     *
-     * @return array<string, mixed>
+     * The golfer's default, or the list default when theirs is unset or retired, or none when
+     * neither can be picked.
      */
+    private static function preselectedBaseline(Setting $settings): ?Baseline
+    {
+        $default = $settings->defaultBaseline;
+
+        return $default?->isPickable() ? $default : Baseline::pickable()->where('is_default', true)->first();
+    }
+
+    /** @return array<string, mixed> */
     private function roundAttributes(RoundRequest $request): array
     {
-        $attributes = $request->safe()->except('new_baseline', 'stats', 'bands');
-
-        if ($request->filled('new_baseline')) {
-            $baseline = Baseline::create(['name' => $request->string('new_baseline')->trim()->value()]);
-            $settings = Setting::sole();
-            $settings->default_baseline_id ??= $baseline->id;
-            $settings->save();
-            $attributes['baseline_id'] = $baseline->id;
-        }
-
-        return $attributes;
+        return $request->safe()->except('stats', 'bands');
     }
 }

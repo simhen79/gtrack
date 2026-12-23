@@ -2,11 +2,12 @@
 
 namespace App\Http\Requests;
 
-use App\Auth\CurrentGolfer;
+use App\Models\Baseline;
 use App\Models\Course;
 use App\Models\Round;
 use App\Models\RoundStats;
 use App\Models\SgBand;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -18,7 +19,6 @@ class RoundRequest extends FormRequest
      */
     public function rules(): array
     {
-        $golferId = app(CurrentGolfer::class)->id();
         $sg = ['required', 'decimal:0,2', 'between:-99.99,99.99'];
 
         return [
@@ -30,14 +30,7 @@ class RoundRequest extends FormRequest
             'score' => ['required', 'integer', 'between:18,250'],
             'handicap_index' => ['required', 'decimal:0,1', 'between:-10,54'],
             'course_handicap' => ['required', 'integer', 'between:-20,80'],
-            'baseline_id' => [
-                'nullable', 'required_without:new_baseline', 'prohibits:new_baseline',
-                Rule::exists('baselines', 'id')->where('user_id', $golferId),
-            ],
-            'new_baseline' => [
-                'nullable', 'string', 'max:50',
-                Rule::unique('baselines', 'name')->where('user_id', $golferId),
-            ],
+            'baseline_id' => ['required', 'string', Rule::exists('baselines', 'id'), $this->pickable(...)],
             ...array_fill_keys(Round::SG_FIELDS, $sg),
             'stats' => ['nullable', 'array:'.implode(',', RoundStats::FIELDS)],
             ...collect(RoundStats::FIELDS)->mapWithKeys(fn (string $field) => ["stats.{$field}" => [
@@ -46,6 +39,18 @@ class RoundRequest extends FormRequest
             'bands' => ['nullable', 'array'],
             'bands.*' => ['nullable', 'decimal:0,2', 'between:-99.99,99.99'],
         ];
+    }
+
+    /** A retired Baseline can't be picked, though a Round already on it keeps it when edited. */
+    private function pickable(string $attribute, mixed $value, Closure $fail): void
+    {
+        $baseline = Baseline::find($value);
+        /** @var Round|null $round */
+        $round = $this->route('round');
+
+        if ($baseline && ! $baseline->isPickable() && $baseline->id !== $round?->baseline_id) {
+            $fail("{$baseline->name} is retired. Pick another Baseline.");
+        }
     }
 
     /**
@@ -98,7 +103,8 @@ class RoundRequest extends FormRequest
             'course_id.required' => $noCourse,
             'course_id.exists' => $noCourse,
             'course_tee_id.exists' => 'Pick one of this Course’s Tees.',
-            'baseline_id.required_without' => 'Pick a Baseline or add a new one.',
+            'baseline_id.required' => 'Pick a Baseline.',
+            'baseline_id.exists' => 'Pick a Baseline from the list.',
             'stats.*.min' => ':Attribute can’t be negative.',
             'stats.*_percent.max' => ':Attribute can’t be more than 100%.',
             'stats.*.max' => ':Attribute can’t be more than :max.',
@@ -120,7 +126,6 @@ class RoundRequest extends FormRequest
             'handicap_index' => 'Handicap Index',
             'course_handicap' => 'Course Handicap',
             'baseline_id' => 'Baseline',
-            'new_baseline' => 'new Baseline',
             'sg_off_the_tee' => 'Off the Tee',
             'sg_approach' => 'Approach',
             'sg_short_game' => 'Short Game',

@@ -20,8 +20,6 @@ $userIdWithoutCascade = [
 // listed here, with the reason and where deletion handles it in order. A detail
 // table without a user_id counts as golfer-owned through its key to its parent.
 $foreignKeysWithoutCascade = [
-    'rounds.baseline_id' => 'Restricts, so a Baseline with Rounds can\'t be deleted. AccountController::destroy() deletes the golfer\'s Rounds before the user.',
-    'settings.default_baseline_id' => 'Sets null: deleting a Baseline mustn\'t delete the settings. It never holds deletion back, and settings cascade from users.',
     'practice_sessions.generation_id' => 'Sets null: a Practice Session outlives the Generation that made it. Generations cascade from users, so Delete my account removes both.',
     'session_items.variation_id' => 'Sets null: deleting a Variation mustn\'t delete a Session Item. Variations are retired, never deleted, so only Delete my account removes a golfer\'s own, and their Session Items cascade from users with them.',
 ];
@@ -30,6 +28,8 @@ $foreignKeysWithoutCascade = [
 // unless it's listed here, with the reason. Deleting a golfer deletes their rows and
 // never reaches the shared ones, but a key that restricts holds back deleting shared rows.
 $sharedKeysWithoutCascade = [
+    'rounds.baseline_id' => 'Restricts, so a Baseline a Round uses can\'t be deleted (no Round loses its Baseline). Deleting a golfer deletes their Rounds, never a Baseline.',
+    'settings.default_baseline_id' => 'Sets null: deleting a Baseline that is a golfer\'s default clears that default. Deleting a golfer deletes their settings, never a Baseline.',
     'rounds.course_id' => 'Restricts, so a Course a Round uses can\'t be deleted (no Round loses its Course). Deleting a golfer deletes their Rounds, never a Course.',
     'rounds.course_tee_id' => 'Restricts, so a Tee a Round uses can\'t be deleted. Deleting a golfer deletes their Rounds, never a Tee.',
     'practice_ground_facility.facility_id' => 'Restricts, so a Facility a Practice Ground has can\'t be deleted. Deleting a golfer deletes their Practice Grounds, never a Facility.',

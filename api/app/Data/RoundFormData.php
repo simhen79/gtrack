@@ -59,10 +59,11 @@ class RoundFormData extends Data
     }
 
     /**
-     * Course, Tee, holes, par, handicaps and Baseline carry over; the day's numbers don't. The
-     * Course and Tee carry over only from a Round on a Course, not one from before the list.
+     * Course, Tee, holes, par and handicaps carry over; the day's numbers don't. The Course and
+     * Tee carry over only from a Round on a Course, not one from before the list. The Baseline is
+     * the one pre-selected, not the last Round's.
      */
-    public static function carriedOver(string $today, ?Round $last, ?string $defaultBaselineId): self
+    public static function carriedOver(string $today, ?Round $last, ?string $baselineId): self
     {
         $course = $last?->course;
 
@@ -77,7 +78,7 @@ class RoundFormData extends Data
             null,
             $last?->handicap_index,
             $last?->course_handicap,
-            $last->baseline_id ?? $defaultBaselineId,
+            $baselineId,
             null, null, null, null,
             new RoundStatsData,
             [],

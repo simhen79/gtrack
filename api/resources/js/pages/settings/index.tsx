@@ -1,17 +1,84 @@
-import { Alert, Card } from '@heroui/react';
+import type { BaselineData } from '@gtrack/types';
+import { Alert, Card, Chip, Description, FieldError, Label, ListBox, Select } from '@heroui/react';
 import { Head, router, usePage } from '@inertiajs/react';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { ContinueWithGoogle } from '../../components/continue-with-google';
 import type { ShellProps } from '../../layouts/app-shell';
 import type { SharedProps } from '../../types';
 
-export default function Settings({ googleLinked }: { googleLinked: boolean }) {
+type Props = {
+    googleLinked: boolean;
+    /** The pickable Baselines, in list order. */
+    baselines: BaselineData[];
+    /** The golfer's own default, which may since have been retired. */
+    default_baseline: BaselineData | null;
+};
+
+export default function Settings({ googleLinked, baselines, default_baseline }: Props) {
     return (
         <div className="flex flex-col gap-4">
             <Head title="Settings" />
+            <DefaultBaseline baselines={baselines} value={default_baseline} />
             <LinkGoogle linked={googleLinked} />
             <DeleteAccount />
         </div>
+    );
+}
+
+/**
+ * Round entry pre-selects it, and the ranking and Trends follow it. Picking one saves it. A retired
+ * default stays theirs, shown as retired, until they pick another.
+ */
+function DefaultBaseline({ baselines, value }: { baselines: BaselineData[]; value: BaselineData | null }) {
+    const error = usePage<SharedProps>().props.errors.baseline_id;
+    // A retired default isn't on the list to pick, so it's shown, unpickable, at the end.
+    const options = value?.retired ? [...baselines, value] : baselines;
+
+    return (
+        <Card className="w-full max-w-sm">
+            <Card.Header>
+                <Card.Title>Default Baseline</Card.Title>
+                <Card.Description>
+                    Who your Strokes Gained is measured against. Round entry picks it for you, and your trends and practice follow it.
+                </Card.Description>
+            </Card.Header>
+            <Card.Content className="flex flex-col gap-3">
+                <Select
+                    isInvalid={error !== undefined}
+                    placeholder="Pick a Baseline"
+                    value={value?.id ?? null}
+                    disabledKeys={value?.retired ? [value.id] : []}
+                    onChange={(key) =>
+                        key !== null && key !== value?.id && router.put('/settings/baseline', { baseline_id: String(key) }, { preserveScroll: true })
+                    }
+                >
+                    <Label>Baseline</Label>
+                    <Select.Trigger>
+                        <Select.Value />
+                        <Select.Indicator />
+                    </Select.Trigger>
+                    <Select.Popover>
+                        <ListBox>
+                            {options.map((baseline) => (
+                                <ListBox.Item key={baseline.id} id={baseline.id} textValue={baseline.name}>
+                                    {baseline.retired ? `${baseline.name} (retired)` : baseline.name}
+                                </ListBox.Item>
+                            ))}
+                        </ListBox>
+                    </Select.Popover>
+                    {!value && <Description>Without one, Round entry picks the list default.</Description>}
+                    <FieldError>{error}</FieldError>
+                </Select>
+                {value?.retired && (
+                    <div className="flex items-center gap-2 text-[13px] text-muted">
+                        <Chip size="sm" color="warning">
+                            Retired
+                        </Chip>
+                        <span>{value.name} can’t be picked for new Rounds. Pick another Baseline.</span>
+                    </div>
+                )}
+            </Card.Content>
+        </Card>
     );
 }
 
@@ -68,8 +135,7 @@ function DeleteAccount() {
                     keep="Keep my account"
                     onConfirm={(visit) => router.delete('/settings/account', { data: { confirm: true }, ...visit })}
                 >
-                    This deletes every Round and Baseline you've entered, your settings and your account, and signs you out on the web and the phone. It can't
-                    be undone.
+                    This deletes every Round you've entered, your settings and your account, and signs you out on the web and the phone. It can't be undone.
                 </ConfirmDialog>
             </Card.Content>
         </Card>
