@@ -32,6 +32,7 @@ class WeeklyPlanData extends Data
     {
         $sessions = $plan->sessions()->with(PracticeSession::WITH)->get()->keyBy(fn (PracticeSession $session) => $session->date->toDateString());
         $planned = $sessions->whereNull('picked_sg_categories')->flatMap->categories;
+        $picked = $sessions->whereNotNull('picked_sg_categories')->flatMap->categories;
         $order = array_column(SgCategory::cases(), 'value');
 
         return new self(
@@ -48,14 +49,17 @@ class WeeklyPlanData extends Data
                     default => PlanDayState::from($session->status->value),
                 }, $session ? PracticeSessionData::fromSession($session) : null);
             })->all(),
-            // The biggest share is the weakest SG Category's; equal shares keep the fixed order.
-            collect($plan->targets)
-                ->sortBy(fn (int $target, string $category) => [-$target, array_search($category, $order)])
-                ->map(fn (int $target, string $category) => new WeekShareData(
+            // The biggest share is the weakest SG Category's; equal shares keep the fixed order, and one with no share comes last.
+            collect($order)
+                ->map(fn (string $category) => new WeekShareData(
                     SgCategory::from($category),
-                    $target,
+                    $plan->targets[$category] ?? 0,
                     $planned->filter(fn ($part) => $part->sg_category->value === $category)->sum('minutes'),
-                ))->values()->all(),
+                    $picked->filter(fn ($part) => $part->sg_category->value === $category)->sum('minutes'),
+                ))
+                ->filter(fn (WeekShareData $share) => $share->target + $share->minutes + $share->picked > 0)
+                ->sortBy(fn (WeekShareData $share) => [$share->target === 0, -$share->target, array_search($share->sg_category->value, $order)])
+                ->values()->all(),
             $sessions->flatMap->skips->unique(fn ($skip) => $skip->sg_category->value)
                 ->map(fn ($skip) => new SessionSkipData($skip->sg_category, $skip->reason))->values()->all(),
         );

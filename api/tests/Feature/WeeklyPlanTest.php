@@ -73,10 +73,10 @@ it('shares four planned visits\' time across the week 50/25/15/10 by SG Category
 
     // 4 × 55 minutes after the warm-ups is 220: half is 110, a quarter 55, 15% is 33 (35 in 5-minute steps) and Off the Tee takes the 20 left.
     expect($response->json('shares'))->toBe([
-        ['sg_category' => 'putting', 'target' => 110, 'minutes' => 110],
-        ['sg_category' => 'approach', 'target' => 55, 'minutes' => 55],
-        ['sg_category' => 'short_game', 'target' => 35, 'minutes' => 35],
-        ['sg_category' => 'off_the_tee', 'target' => 20, 'minutes' => 20],
+        ['sg_category' => 'putting', 'target' => 110, 'minutes' => 110, 'picked' => 0],
+        ['sg_category' => 'approach', 'target' => 55, 'minutes' => 55, 'picked' => 0],
+        ['sg_category' => 'short_game', 'target' => 35, 'minutes' => 35, 'picked' => 0],
+        ['sg_category' => 'off_the_tee', 'target' => 20, 'minutes' => 20, 'picked' => 0],
     ]);
     expect(splitsOf($response))->toBe([
         now()->toDateString() => [['sg_category' => 'putting', 'minutes' => 55]],
@@ -192,10 +192,10 @@ it('rebuilds the unplayed sessions to share the whole week, counting played and 
         ->and($after['days'][1]['session']['categories'])->toBe([['sg_category' => 'putting', 'minutes' => 30], ['sg_category' => 'short_game', 'minutes' => 25]])
         ->and($after['days'][3]['session']['categories'])->toBe([['sg_category' => 'approach', 'minutes' => 40], ['sg_category' => 'off_the_tee', 'minutes' => 15]])
         ->and($after['shares'])->toBe([
-            ['sg_category' => 'putting', 'target' => 85, 'minutes' => 85],
-            ['sg_category' => 'approach', 'target' => 40, 'minutes' => 40],
-            ['sg_category' => 'short_game', 'target' => 25, 'minutes' => 25],
-            ['sg_category' => 'off_the_tee', 'target' => 15, 'minutes' => 15],
+            ['sg_category' => 'putting', 'target' => 85, 'minutes' => 85, 'picked' => 0],
+            ['sg_category' => 'approach', 'target' => 40, 'minutes' => 40, 'picked' => 0],
+            ['sg_category' => 'short_game', 'target' => 25, 'minutes' => 25, 'picked' => 0],
+            ['sg_category' => 'off_the_tee', 'target' => 15, 'minutes' => 15, 'picked' => 0],
         ]);
 });
 
@@ -208,7 +208,7 @@ it('records the skip when the week\'s visits have no room left for an SG Categor
     // 110 minutes shared 55, 30, 15 and 10 over two sessions of at most two SG Categories each: Off the Tee can't fit.
     $this->actingAs($golfer)->postJson('/api/weekly-plans/preview', ['visits' => [plannedVisit($ground, 0), plannedVisit($ground, 3)]])
         ->assertOk()
-        ->assertJsonPath('shares.3', ['sg_category' => 'off_the_tee', 'target' => 10, 'minutes' => 0])
+        ->assertJsonPath('shares.3', ['sg_category' => 'off_the_tee', 'target' => 10, 'minutes' => 0, 'picked' => 0])
         ->assertJsonPath('skips', [['sg_category' => 'off_the_tee', 'reason' => 'no planned visit has room for a third SG Category']]);
 });
 
@@ -329,9 +329,31 @@ it('gives a visit with picked SG Categories only those, one taking all the time 
         now()->addDays(2)->toDateString() => [['sg_category' => 'approach', 'minutes' => 30], ['sg_category' => 'off_the_tee', 'minutes' => 15]],
         now()->addDays(3)->toDateString() => $without->json('visits.1'),
     ])
-        ->and($plan->json('shares'))->toBe($without->json('shares'))
+        // The other visits' shares are as they'd have been, and the picked minutes are counted apart.
+        ->and($plan->json('shares'))->toBe(collect($without->json('shares'))
+        ->map(fn (array $share) => [...$share, 'picked' => ['short_game' => 55, 'approach' => 30, 'off_the_tee' => 15][$share['sg_category']] ?? 0])
+        ->all())
         ->and($plan->json('days.1.session.picked_sg_categories'))->toBe(['short_game']);
     expect(collect($plan->json('days.1.session.items'))->where('kind', '!=', 'warm_up')->pluck('sg_category')->unique()->all())->toBe(['short_game']);
+});
+
+it('lists an SG Category only a picked visit practises in the week\'s shares, after those with a share', function () {
+    $golfer = golfer();
+    weekCatalogue();
+    weekRounds($golfer);
+    $ground = groundWith($golfer);
+    $this->actingAs($golfer);
+    // The automatic visit has only a Range bay, so Putting's and Short Game's shares move on to Approach and Off the Tee.
+    $visits = [plannedVisit($ground, 0, ['range_bay']), plannedVisit($ground, 1, picked: ['putting'])];
+    $shares = [
+        ['sg_category' => 'approach', 'target' => 40, 'minutes' => 40, 'picked' => 0],
+        ['sg_category' => 'off_the_tee', 'target' => 15, 'minutes' => 15, 'picked' => 0],
+        ['sg_category' => 'putting', 'target' => 0, 'minutes' => 0, 'picked' => 55],
+    ];
+
+    $this->postJson('/api/weekly-plans/preview', ['visits' => $visits])->assertOk()->assertJsonPath('shares', $shares);
+    $this->postJson('/api/weekly-plans', ['visits' => $visits])->assertCreated()->assertJsonPath('shares', $shares);
+    $this->get('/practice')->assertInertia(fn (Assert $page) => $page->where('page.weekly_plan.shares', $shares));
 });
 
 it('refuses a picked SG Category the visit\'s Facilities can\'t serve', function () {

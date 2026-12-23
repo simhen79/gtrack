@@ -380,6 +380,7 @@ export type WeekShareData = {
 sg_category: SgCategory,
 target: number,
 minutes: number,
+picked: number,
 };
 export type WeekSplitData = {
 visits: SessionCategoryData[][],
