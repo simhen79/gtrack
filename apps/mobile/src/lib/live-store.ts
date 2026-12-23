@@ -268,7 +268,8 @@ export async function openLiveStore(db: Db, upload: UploadClient, saveNote: Note
       try {
         await saveNote(note.session_id, note.text);
       } catch {
-        return;
+        // Kept to try again, without holding back the notes of later sessions.
+        continue;
       }
       // Typing since it was sent leaves the newer text to send next time.
       await serially(() =>

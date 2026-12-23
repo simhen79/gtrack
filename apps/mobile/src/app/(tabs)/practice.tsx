@@ -122,7 +122,12 @@ export default function Practice() {
       onChanged={load}
     />
   ) : (
-    <CreatePager today={current.today} grounds={grounds} onCreated={load} />
+    <CreatePager
+      today={current.today}
+      grounds={grounds}
+      lastNote={current.latest_session_note}
+      onCreated={load}
+    />
   );
 }
 
@@ -430,10 +435,12 @@ const firstMessages = (errors: Record<string, string[]>) =>
 function CreatePager({
   today,
   grounds,
+  lastNote,
   onCreated,
 }: {
   today: string;
   grounds: PracticeGroundsData;
+  lastNote: SessionNoteData | null;
   onCreated: () => void;
 }) {
   const { call } = useSession();
@@ -513,6 +520,8 @@ function CreatePager({
             </Text>
           </Pressable>
         </View>
+        {/* Without a plan, Practise now is the Start, so the note sits by it. */}
+        {lastNote && <LastSessionNote note={lastNote} />}
         <Text className="text-[13px] text-muted" style={{ fontFamily: fonts.body }}>
           {draft.length} {draft.length === 1 ? 'visit' : 'visits'} ·{' '}
           {draft.reduce((sum, visit) => sum + visit.minutes, 0)} min. Swipe through the days.

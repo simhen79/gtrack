@@ -455,4 +455,59 @@ describe('Session Note', () => {
     expect(await reopened.unsentNote('session')).toBeNull();
     expect(server.notes).toEqual([{ id: 'session', note: 'Tempo, not grip.' }]);
   });
+
+  it('sends a later session’s note when an earlier one is refused, and keeps the refused one', async () => {
+    const server = fakeServer();
+    const store = await openLiveStore(memoryDb(), server.upload, async (id, note) => {
+      if (id === 'session') throw new Error('The server answered 404.');
+      await server.saveNote(id, note);
+    });
+    await ended(store);
+    await store.writeNote('session', 'Hold the finish.');
+    expect(await store.sync()).toMatchObject({ kind: 'ended' });
+    server.held = null; // The fake holds one session at a time.
+    const next = await store.begin({ ...session(), id: 'next' }, at(30));
+    await play(store, next, (live) => open(live, 1, at(31)), end);
+    await store.writeNote('next', 'Tempo, not grip.');
+
+    expect(await store.sync()).toMatchObject({ kind: 'ended' });
+
+    expect(server.notes).toEqual([{ id: 'next', note: 'Tempo, not grip.' }]);
+    expect(await store.unsentNote('next')).toBeNull();
+    expect(await store.unsentNote('session')).toBe('Hold the finish.');
+  });
+
+  it('keeps and sends text typed while the note’s save is on its way', async () => {
+    const server = fakeServer();
+    let arrive = () => {};
+    const store = await openLiveStore(
+      memoryDb(),
+      server.upload,
+      (id, note) =>
+        new Promise<void>((resolve) => {
+          arrive = () => resolve(server.saveNote(id, note));
+        }),
+    );
+    await ended(store);
+    expect(await store.sync()).toMatchObject({ kind: 'ended' });
+    await store.writeNote('session', 'Hold');
+
+    const sending = store.sync();
+    while (server.notes.length === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      arrive();
+    }
+    await store.writeNote('session', 'Hold the finish.');
+    await sending;
+    expect(await store.unsentNote('session')).toBe('Hold the finish.');
+
+    const resending = store.sync();
+    while (server.notes.length === 1) {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      arrive();
+    }
+    await resending;
+    expect(server.notes.map((sent) => sent.note)).toEqual(['Hold', 'Hold the finish.']);
+    expect(await store.unsentNote('session')).toBeNull();
+  });
 });
