@@ -88,7 +88,7 @@ function DefaultBaseline({ baselines, value }: { baselines: BaselineData[]; valu
 /** The clubs the golfer carries, as asked for at first sign-in. */
 function Bag({ bag }: { bag: BagData }) {
     return (
-        <Card className="w-full max-w-xl">
+        <Card className="w-full max-w-sm">
             <Card.Header>
                 <Card.Title>Bag</Card.Title>
                 <Card.Description>The clubs you carry. Games played through several clubs use these.</Card.Description>

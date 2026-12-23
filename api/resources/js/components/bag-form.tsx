@@ -34,7 +34,7 @@ export function BagForm({ bag }: { bag: BagData }) {
                     form.setData('clubs', clubs);
                     form.clearErrors();
                 }}
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-4 [&_[data-slot=checkbox]]:mt-0"
             >
                 <div className="grid gap-4 sm:grid-cols-2">
                     {GROUPS.map((group) => (
@@ -43,7 +43,7 @@ export function BagForm({ bag }: { bag: BagData }) {
                             {bag.options
                                 .filter((option) => option.group === group.key)
                                 .map((option) => (
-                                    <Checkbox key={option.club} value={option.club} className="min-h-11">
+                                    <Checkbox key={option.club} value={option.club} className="min-h-11 justify-center">
                                         <Checkbox.Content>
                                             <Checkbox.Control>
                                                 <Checkbox.Indicator />
