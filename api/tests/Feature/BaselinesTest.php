@@ -66,6 +66,17 @@ it('keeps a Round\'s Baseline when the Round is edited after the Baseline is ret
         ->where('round.score', 90));
 });
 
+it('refuses switching an edited Round to a different, retired Baseline', function () {
+    $this->actingAs(golfer());
+    $id = enterRound(['baseline_id' => baseline('10')->id]);
+    $retired = retireBaseline('15');
+
+    $this->put("/rounds/{$id}", roundFields(['baseline_id' => $retired->id]))
+        ->assertSessionHasErrors(['baseline_id' => '15 is retired. Pick another Baseline.']);
+
+    $this->get("/rounds/{$id}")->assertInertia(fn ($page) => $page->where('round.baseline', '10'));
+});
+
 it('no longer sets a golfer\'s default as a side effect of their first Round', function () {
     $golfer = golfer();
     $this->actingAs($golfer);

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\Baseline;
+
 it('starts the list as Tour, 0, 5, 10, 15, 20 and 25, with 0 as the list default', function () {
     $this->actingAs(admin())->get('/admin/baselines')->assertInertia(fn ($page) => $page->component('admin/baselines')->where('adding', false));
     // Add a Baseline opens the flyout on a new one.
@@ -87,6 +89,17 @@ it('moves a Baseline up or down, and Round entry, Settings and the admin list sh
     $this->actingAs(golfer());
     expect(roundEntryBaselines())->toBe($order)
         ->and(collect($this->get('/settings')->inertiaProps('baselines'))->pluck('name')->all())->toBe($order);
+});
+
+it('moves a Baseline past one that was added at the same moment and got the same position', function () {
+    $this->actingAs(admin());
+    $position = baseline('25')->position + 1;
+    Baseline::factory()->create(['name' => 'PGA Tour'])->forceFill(['position' => $position])->save();
+    Baseline::factory()->create(['name' => 'DP World Tour'])->forceFill(['position' => $position])->save();
+
+    $this->post('/admin/baselines/'.baseline('DP World Tour')->id.'/move', ['direction' => 'up'])->assertSessionHasNoErrors();
+
+    expect(array_slice(adminBaselineNames(), -3))->toBe(['25', 'DP World Tour', 'PGA Tour']);
 });
 
 it('refuses deleting a Baseline a Round uses, and deletes one no Round uses, clearing any golfer\'s default on it', function () {

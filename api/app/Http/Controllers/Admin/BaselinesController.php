@@ -42,21 +42,24 @@ class BaselinesController extends Controller
         return back();
     }
 
-    /** Swaps it with its neighbour above or below; at either end, nothing moves. */
+    /** Swaps it with its neighbour above or below, renumbering the list; at either end, nothing moves. */
     public function move(Request $request, Baseline $baseline): RedirectResponse
     {
         $direction = $request->validate(['direction' => ['required', Rule::in(['up', 'down'])]])['direction'];
-        $neighbour = $direction === 'up'
-            ? Baseline::where('position', '<', $baseline->position)->orderByDesc('position')->first()
-            : Baseline::where('position', '>', $baseline->position)->orderBy('position')->first();
 
-        if ($neighbour) {
-            DB::transaction(function () use ($baseline, $neighbour) {
-                [$baseline->position, $neighbour->position] = [$neighbour->position, $baseline->position];
-                $baseline->save();
-                $neighbour->save();
-            });
-        }
+        DB::transaction(function () use ($baseline, $direction) {
+            $ids = Baseline::inOrder()->lockForUpdate()->pluck('id')->all();
+            $from = array_search($baseline->id, $ids, true);
+            $to = $direction === 'up' ? $from - 1 : $from + 1;
+            if (! isset($ids[$to])) {
+                return;
+            }
+
+            [$ids[$from], $ids[$to]] = [$ids[$to], $ids[$from]];
+            foreach ($ids as $position => $id) {
+                Baseline::whereKey($id)->update(['position' => $position]);
+            }
+        });
 
         return back();
     }

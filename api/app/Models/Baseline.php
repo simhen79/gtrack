@@ -61,7 +61,7 @@ class Baseline extends Model
     /** @param  Builder<self>  $query */
     public function scopeInOrder(Builder $query): void
     {
-        $query->orderBy('position');
+        $query->orderBy('position')->orderBy('id');
     }
 
     /** @param  Builder<self>  $query */
