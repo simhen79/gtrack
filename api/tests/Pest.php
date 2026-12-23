@@ -1,6 +1,7 @@
 <?php
 
 use App\Auth\CurrentGolfer;
+use App\Enums\Club;
 use App\Enums\SgCategory;
 use App\Models\Baseline;
 use App\Models\Course;
@@ -29,16 +30,16 @@ pest()->extend(TestCase::class)
     ->in('Feature');
 
 /**
- * A signed-up golfer to act as: past first sign-in, so they have settings.
+ * A signed-up golfer to act as: past first sign-in, so they have settings and a Bag.
  */
 function golfer(): User
 {
-    return withSettings(newGolfer());
+    return withBag(withSettings(newGolfer()));
 }
 
 function admin(): User
 {
-    return withSettings(User::factory()->create()->assignRole('admin', 'golfer'));
+    return withBag(withSettings(User::factory()->create()->assignRole('admin', 'golfer')));
 }
 
 /**
@@ -61,6 +62,24 @@ function withSettings(User $user, string $fallbackHandicapIndex = '18.0'): User
         'created_at' => now(),
         'updated_at' => now(),
     ]);
+
+    return $user;
+}
+
+/**
+ * Written straight to the table, like withSettings(), with the typical 13 unless told otherwise.
+ *
+ * @param  list<Club>|null  $clubs
+ */
+function withBag(User $user, ?array $clubs = null): User
+{
+    DB::table('bag_clubs')->insert(array_map(fn (Club $club) => [
+        'id' => (string) Str::uuid7(),
+        'user_id' => $user->id,
+        'club' => $club->value,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ], $clubs ?? Club::typical()));
 
     return $user;
 }

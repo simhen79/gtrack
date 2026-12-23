@@ -12,6 +12,7 @@ use App\Http\Controllers\Admin\StartingLevelsController;
 use App\Http\Controllers\Admin\UsersController;
 use App\Http\Controllers\Auth\EmailCodeController;
 use App\Http\Controllers\Auth\GoogleController;
+use App\Http\Controllers\BagController;
 use App\Http\Controllers\CourseSearchController;
 use App\Http\Controllers\FallbackHandicapController;
 use App\Http\Controllers\HomeController;
@@ -27,6 +28,8 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::get('/', [HomeController::class, 'index']);
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
     Route::put('/settings/baseline', [SettingsController::class, 'updateBaseline']);
+    Route::get('/settings/bag', [BagController::class, 'edit']);
+    Route::put('/settings/bag', [BagController::class, 'update']);
     Route::get('/settings/google', [GoogleController::class, 'link']);
     Route::get('/settings/google/callback', [GoogleController::class, 'linkCallback']);
     Route::resource('rounds', RoundsController::class);

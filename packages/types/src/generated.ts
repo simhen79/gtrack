@@ -16,6 +16,11 @@ export type AuthData = {
 user: SignedInUserData | null,
 permissions: string[],
 };
+export type BagData = {
+clubs: Club[],
+saved: boolean,
+options: ClubData[],
+};
 export type BaselineData = {
 id: string,
 name: string,
@@ -24,6 +29,12 @@ retired: boolean,
 export type CatalogueData = {
 games: GameVersionData[],
 drills: DrillData[],
+};
+export type Club = 'driver' | '3_wood' | '4_wood' | '5_wood' | '7_wood' | '9_wood' | '2_hybrid' | '3_hybrid' | '4_hybrid' | '5_hybrid' | '6_hybrid' | '7_hybrid' | '2_iron' | '3_iron' | '4_iron' | '5_iron' | '6_iron' | '7_iron' | '8_iron' | '9_iron' | 'pitching_wedge' | 'gap_wedge' | 'sand_wedge' | 'lob_wedge';
+export type ClubData = {
+club: Club,
+label: string,
+group: 'woods' | 'hybrids' | 'irons' | 'wedges',
 };
 export type CourseData = {
 id: string,

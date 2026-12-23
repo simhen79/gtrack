@@ -1,6 +1,7 @@
 <?php
 
 use App\Data\MeData;
+use App\Http\Controllers\Api\BagController;
 use App\Http\Controllers\Api\CatalogueController;
 use App\Http\Controllers\Api\EmailCodeController;
 use App\Http\Controllers\Api\GenerationsController;
@@ -21,6 +22,8 @@ Route::post('/login/google', [GoogleController::class, 'store'])->middleware('th
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', fn (Request $request) => MeData::fromUser($request->user()));
     Route::post('/logout', [EmailCodeController::class, 'destroy']);
+    Route::get('/bag', [BagController::class, 'show']);
+    Route::put('/bag', [BagController::class, 'update']);
     Route::get('/courses', [CourseSearchController::class, 'index']);
     Route::get('/catalogue', [CatalogueController::class, 'index'])->middleware('can:catalogue.read');
     Route::apiResource('practice-grounds', PracticeGroundsController::class)->except('destroy')->names('api.practice-grounds');

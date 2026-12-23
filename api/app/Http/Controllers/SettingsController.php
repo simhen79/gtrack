@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Data\BagData;
 use App\Data\BaselineData;
 use App\Models\Baseline;
 use App\Models\Setting;
@@ -22,6 +23,7 @@ class SettingsController extends Controller
             'baselines' => Baseline::pickable()->inOrder()->get()->map(BaselineData::fromBaseline(...)),
             // The golfer's own default, which may since have been retired.
             'default_baseline' => $default ? BaselineData::fromBaseline($default) : null,
+            'bag' => BagData::current(),
         ]);
     }
 
