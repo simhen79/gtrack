@@ -7,7 +7,7 @@ import { shortDate } from '../components/round-detail';
 import { SgCategoryBadge, sgCategoryKey } from '../components/sg-category';
 import { SgValue } from '../components/sg-value';
 import { SplitBar } from '../components/split-bar';
-import { sharedDomain, TrendChart } from '../components/trend-chart';
+import { domainOf, sharedDomain, TrendChart } from '../components/trend-chart';
 import { longDate, WeekStrip } from '../components/week-strip';
 import type { ShellProps } from '../layouts/app-shell';
 
@@ -32,10 +32,10 @@ const LINK_BUTTON = 'no-underline hover:no-underline';
  */
 export default function Home({ baseline, trend_rounds, categories, total, weekly_plan, today, next_session, recent_rounds, losing_bands }: Props) {
     return (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <Head title="Home" />
             {trend_rounds.length === 0 ? (
-                <Panel title="Strokes Gained" className="col-span-2 lg:col-span-12">
+                <Panel title="Strokes Gained" className="lg:col-span-12">
                     <p className="text-muted">No Rounds yet. Enter a Round to see where you stand in each SG Category.</p>
                     <Link href="/rounds/create" className={buttonVariants({ variant: 'secondary', className: `mt-4 ${LINK_BUTTON}` })}>
                         Enter a Round
@@ -49,7 +49,7 @@ export default function Home({ baseline, trend_rounds, categories, total, weekly
             <NextSessionCard session={next_session} plan={weekly_plan} today={today} />
 
             <RecentRounds rounds={recent_rounds} />
-            <LosingBands bands={losing_bands} categories={categories} hasRounds={recent_rounds.length > 0} />
+            <LosingBands bands={losing_bands} categories={categories} hasRounds={trend_rounds.length > 0} />
         </div>
     );
 }
@@ -81,11 +81,11 @@ function TextLink({ href, children }: { href: string; children: ReactNode }) {
 function SgCards({ baseline, rounds, categories, total }: { baseline: string; rounds: TrendRoundData[]; categories: SgTrendData[]; total: SgTotalTrendData }) {
     const domain = sharedDomain(categories);
     const totals = total.values.map((value) => parseSG(value) ?? 0);
-    const totalDomain: [number, number] = [Math.min(-4, Math.floor(Math.min(...totals))), Math.max(2, Math.ceil(Math.max(...totals)))];
+    const totalDomain = domainOf(totals);
 
     return (
         <>
-            <TrendsLink className="col-span-2 lg:col-span-4">
+            <TrendsLink className="lg:col-span-4">
                 <Card.Header>
                     <Card.Title>Strokes Gained, last {rounds.length === 1 ? 'Round' : `${rounds.length} Rounds`}</Card.Title>
                 </Card.Header>
@@ -131,7 +131,7 @@ function TrendsLink({ className, children }: { className: string; children: Reac
 function WeekCard({ plan, today }: { plan: WeeklyPlanData | null; today: string }) {
     if (!plan) {
         return (
-            <Panel title="This week" className="col-span-2 lg:col-span-8">
+            <Panel title="This week" className="lg:col-span-8">
                 <p className="text-muted">No Weekly Plan yet. Plan which days you'll practise, and gtrack shares the time by where you lose strokes.</p>
                 <Link href="/practice" className={buttonVariants({ variant: 'secondary', className: `mt-4 ${LINK_BUTTON}` })}>
                     Plan your week
@@ -143,7 +143,7 @@ function WeekCard({ plan, today }: { plan: WeeklyPlanData | null; today: string 
     const open = plan.days.some((day) => day.date === today) ? today : plan.starts_on;
 
     return (
-        <Panel title="This week" action={<TextLink href="/practice">See Weekly Plan</TextLink>} className="col-span-2 lg:col-span-8">
+        <Panel title="This week" action={<TextLink href="/practice">See Weekly Plan</TextLink>} className="lg:col-span-8">
             <WeekStrip
                 days={plan.days.map(({ date, state, session }) => ({ date, state, minutes: session?.minutes ?? null }))}
                 today={today}
@@ -156,7 +156,7 @@ function WeekCard({ plan, today }: { plan: WeeklyPlanData | null; today: string 
 
 /** Row two, second: the Practice Session In Progress, or the next Planned one. Both are played on the phone. */
 function NextSessionCard({ session, plan, today }: { session: PracticeSessionData | null; plan: WeeklyPlanData | null; today: string }) {
-    const className = 'col-span-2 lg:col-span-4';
+    const className = 'lg:col-span-4';
 
     if (!session) {
         return (
@@ -209,7 +209,7 @@ function NextSessionCard({ session, plan, today }: { session: PracticeSessionDat
 /** Row three, first: the 5 most recent Rounds on any Baseline, each opening its own page. */
 function RecentRounds({ rounds }: { rounds: RecentRoundData[] }) {
     return (
-        <Panel title="Recent Rounds" action={rounds.length > 0 && <TextLink href="/rounds">All Rounds</TextLink>} className="col-span-2 lg:col-span-7">
+        <Panel title="Recent Rounds" action={rounds.length > 0 && <TextLink href="/rounds">All Rounds</TextLink>} className="lg:col-span-7">
             {rounds.length === 0 ? (
                 <p className="text-muted">No Rounds yet. Your last 5 will show here.</p>
             ) : (
@@ -242,11 +242,11 @@ function LosingBands({ bands, categories, hasRounds }: { bands: LosingBandData[]
     const anyBands = categories.some((trend) => trend.bands.some((band) => band.value !== null));
 
     return (
-        <Panel title="Where you lose strokes" className="col-span-2 lg:col-span-5">
+        <Panel title="Where you lose strokes" className="lg:col-span-5">
             {bands.length === 0 ? (
                 <p className="text-muted">
                     {!hasRounds
-                        ? 'No Rounds yet. Distance bands you enter with a Round show here.'
+                        ? 'No Rounds on your Baseline yet. Distance bands you enter with a Round show here.'
                         : anyBands
                           ? 'No distance band is losing strokes over your last 20 Rounds.'
                           : 'Enter Approach and Putting distance bands with a Round to see where you lose strokes.'}

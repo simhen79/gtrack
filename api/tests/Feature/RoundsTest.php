@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Round;
+use App\Models\SgBand;
 
 it('lets a golfer with no Baselines add one inline at their first Round, and makes it their default', function () {
     $this->actingAs(golfer())
@@ -146,7 +147,10 @@ it('gives each Round on the Rounds page the name of its Baseline', function () {
 
 it('opens a Round on its own page with everything entered for it', function () {
     $this->actingAs(golfer());
+    $band = SgBand::inOrder()->where('sg_category', 'putting')->first();
     $id = enterRound([
+        'course_tee_id' => teeId(course(), 'Blue'),
+        'bands' => [$band->id => '-1.25'],
         'new_baseline' => 'Scratch',
         'played_on' => '2026-11-01',
         'score' => 84,
@@ -161,7 +165,10 @@ it('opens a Round on its own page with everything entered for it', function () {
         ->where('round.score', 84)
         ->where('round.baseline', 'Scratch')
         ->where('round.sg_putting', '-1.25')
+        ->where('round.course_name', course()->name)
+        ->where('round.tees', 'Blue')
         ->where('round.stats.fairways_hit_percent', 50)
+        ->where("round.bands.{$band->id}", '-1.25')
         ->has('sg_bands', 18));
 });
 

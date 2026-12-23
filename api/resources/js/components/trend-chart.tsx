@@ -74,7 +74,11 @@ export function TrendChart({ category, trend, rounds, domain, height, axis = fal
 
 /** One y-scale for all four charts, at least +2 to −4, widened to fit every value. */
 export function sharedDomain(categories: SgTrendData[]): [number, number] {
-    const values = categories.flatMap((trend) => [...trend.values, trend.last_20 ?? '0']).map((value) => parseSG(value) ?? 0);
+    return domainOf(categories.flatMap((trend) => [...trend.values, trend.last_20 ?? '0']).map((value) => parseSG(value) ?? 0));
+}
+
+/** A value axis from −4 to +2 strokes, widened to whole strokes to fit any value outside it. */
+export function domainOf(values: number[]): [number, number] {
     return [Math.min(-4, Math.floor(Math.min(...values))), Math.max(2, Math.ceil(Math.max(...values)))];
 }
 

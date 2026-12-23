@@ -30,6 +30,12 @@ export function RoundDetail({ round, sgBands }: { round: RoundSummaryData; sgBan
                             <dt className="text-[13px] font-bold text-muted">Score</dt>
                             <dd className="text-[16px] font-extrabold tabular-nums">{round.score}</dd>
                         </div>
+                        {round.tees && (
+                            <div>
+                                <dt className="text-[13px] font-bold text-muted">Tee</dt>
+                                <dd className="text-[16px] font-bold">{round.tees}</dd>
+                            </div>
+                        )}
                         <div>
                             <dt className="text-[13px] font-bold text-muted">Baseline</dt>
                             <dd className="text-[16px] font-bold">{round.baseline}</dd>
