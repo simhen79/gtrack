@@ -13,6 +13,7 @@ use App\Http\Controllers\Auth\EmailCodeController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\CourseSearchController;
 use App\Http\Controllers\FallbackHandicapController;
+use App\Http\Controllers\PracticeController;
 use App\Http\Controllers\PracticeGroundsController;
 use App\Http\Controllers\PracticeSessionsController;
 use App\Http\Controllers\RoundsController;
@@ -32,6 +33,10 @@ Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');
     Route::post('/practice-grounds/{practice_ground}/archive', [PracticeGroundsController::class, 'archive'])->name('practice-grounds.archive');
     Route::post('/practice-grounds/{practice_ground}/restore', [PracticeGroundsController::class, 'restore'])->name('practice-grounds.restore');
+    Route::get('/practice', [PracticeController::class, 'index'])->name('practice');
+    Route::post('/practice/weekly-plans/preview', [PracticeController::class, 'preview'])->name('practice.preview');
+    Route::post('/practice/weekly-plans', [PracticeController::class, 'store'])->name('practice.store');
+    Route::post('/practice/weekly-plan/rebuild', [PracticeController::class, 'rebuild'])->name('practice.rebuild');
     Route::get('/practice-sessions/{practice_session}', [PracticeSessionsController::class, 'show'])->name('practice-sessions.show');
     Route::post('/practice-sessions/{practice_session}/abandon', [PracticeSessionsController::class, 'abandon'])->name('practice-sessions.abandon');
 });

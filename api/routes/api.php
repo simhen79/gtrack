@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\PracticeGroundsController;
 use App\Http\Controllers\Api\PracticeSessionsController;
 use App\Http\Controllers\Api\SessionItemsController;
 use App\Http\Controllers\Api\UnplannedSessionsController;
+use App\Http\Controllers\Api\WeeklyPlansController;
 use App\Http\Controllers\CourseSearchController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +28,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/unplanned-sessions/setup', [UnplannedSessionsController::class, 'setup']);
     Route::get('/unplanned-sessions/split', [UnplannedSessionsController::class, 'split']);
     Route::post('/unplanned-sessions', [UnplannedSessionsController::class, 'store']);
+    Route::get('/weekly-plan', [WeeklyPlansController::class, 'show']);
+    Route::post('/weekly-plan/rebuild', [WeeklyPlansController::class, 'rebuild']);
+    Route::post('/weekly-plans/preview', [WeeklyPlansController::class, 'preview']);
+    Route::post('/weekly-plans', [WeeklyPlansController::class, 'store']);
     Route::get('/practice-sessions/{practice_session}', [PracticeSessionsController::class, 'show']);
     Route::post('/practice-sessions/{practice_session}/start', [PracticeSessionsController::class, 'start']);
     Route::put('/practice-sessions/{practice_session}/snapshot', [PracticeSessionsController::class, 'snapshot']);

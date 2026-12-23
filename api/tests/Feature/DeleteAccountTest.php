@@ -10,6 +10,7 @@ use App\Models\Round;
 use App\Models\Setting;
 use App\Models\SgBand;
 use App\Models\User;
+use App\Models\WeeklyPlan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -55,7 +56,8 @@ function withGolferData(User $user): User
     $range = Facility::where('key', 'range_bay')->sole();
     $ground = PracticeGround::factory()->create();
     $ground->saveFacilities([$range->id], [$range->features->first()->id]);
-    $session = PracticeSession::create(['practice_ground_id' => $ground->id, 'date' => '2026-12-14', 'minutes' => 60, 'status' => 'in_progress', 'started_at' => now()]);
+    $plan = WeeklyPlan::create(['starts_on' => '2026-12-14', 'ends_on' => '2026-12-20', 'targets' => ['off_the_tee' => 55]]);
+    $session = PracticeSession::create(['practice_ground_id' => $ground->id, 'weekly_plan_id' => $plan->id, 'date' => '2026-12-14', 'minutes' => 60, 'status' => 'in_progress', 'started_at' => now()]);
     $session->facilities()->attach($range->id);
     $session->categories()->create(['position' => 0, 'sg_category' => 'off_the_tee', 'minutes' => 55]);
     $session->skips()->create(['sg_category' => 'putting', 'reason' => 'no putting green today']);

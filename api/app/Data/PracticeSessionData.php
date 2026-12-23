@@ -3,6 +3,7 @@
 namespace App\Data;
 
 use App\Enums\PracticeSessionStatus;
+use App\Enums\SgCategory;
 use App\Models\PracticeSession;
 use App\Models\PracticeSessionCategory;
 use App\Models\PracticeSessionSkip;
@@ -17,6 +18,7 @@ class PracticeSessionData extends Data
 {
     /**
      * @param  list<string>  $facility_ids
+     * @param  list<SgCategory>|null  $picked_sg_categories  a planned visit's picked SG Categories, or null for the automatic choice
      * @param  list<SessionCategoryData>  $categories  weakest first
      * @param  list<SessionSkipData>  $skips
      * @param  list<SessionFocusData>  $focuses  only the SG Categories that had one
@@ -27,10 +29,13 @@ class PracticeSessionData extends Data
         public string $id,
         public PracticeSessionStatus $status,
         public string $date,
+        /** Null for an Unplanned Session. */
+        public ?string $weekly_plan_id,
         public string $practice_ground_id,
         public string $practice_ground_name,
         public int $minutes,
         public ?int $ball_cap,
+        public ?array $picked_sg_categories,
         public array $facility_ids,
         public array $categories,
         public array $skips,
@@ -48,10 +53,12 @@ class PracticeSessionData extends Data
             $session->id,
             $session->status,
             $session->date->toDateString(),
+            $session->weekly_plan_id,
             $session->practice_ground_id,
             $session->practiceGround->name,
             $session->minutes,
             $session->ball_cap,
+            $session->picked_sg_categories?->values()->all(),
             $session->facilities->pluck('id')->all(),
             $session->categories->map(fn (PracticeSessionCategory $category) => new SessionCategoryData($category->sg_category, $category->minutes))->all(),
             $session->skips->map(fn (PracticeSessionSkip $skip) => new SessionSkipData($skip->sg_category, $skip->reason))->all(),

@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Enums\PracticeSessionStatus;
+use App\Enums\SgCategory;
 use App\Models\Concerns\BelongsToGolfer;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +23,7 @@ class PracticeSession extends Model
         'items.facility', 'items.score', 'items.gameVersion.levels.settings', 'items.gameVersion.padValues', 'items.gameVersion.distanceGroups', 'items.drill.distanceGroups',
     ];
 
-    protected $fillable = ['practice_ground_id', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision'];
+    protected $fillable = ['practice_ground_id', 'weekly_plan_id', 'picked_sg_categories', 'date', 'minutes', 'ball_cap', 'status', 'started_at', 'snapshot_revision'];
 
     protected $attributes = ['snapshot_revision' => 0];
 
@@ -31,6 +33,7 @@ class PracticeSession extends Model
             'date' => 'date',
             'minutes' => 'integer',
             'ball_cap' => 'integer',
+            'picked_sg_categories' => AsEnumCollection::of(SgCategory::class),
             'ai_limit_reached' => 'boolean',
             'status' => PracticeSessionStatus::class,
             'snapshot_revision' => 'integer',
@@ -44,6 +47,20 @@ class PracticeSession extends Model
     public function practiceGround(): BelongsTo
     {
         return $this->belongsTo(PracticeGround::class);
+    }
+
+    /**
+     * @return BelongsTo<WeeklyPlan, $this>
+     */
+    public function weeklyPlan(): BelongsTo
+    {
+        return $this->belongsTo(WeeklyPlan::class);
+    }
+
+    /** A planned session whose date has passed unplayed. It isn't stored. */
+    public function lapsed(): bool
+    {
+        return $this->status === PracticeSessionStatus::Planned && $this->weekly_plan_id !== null && $this->date->toDateString() < Setting::today();
     }
 
     /**

@@ -37,6 +37,22 @@ class Rotation
         );
     }
 
+    public function withFocus(?Focus $focus): self
+    {
+        return new self($this->lastPlayed, $this->avoid, $focus);
+    }
+
+    /**
+     * The Rotation for the visit after one planned for `$on` with these Games: they count as played that day,
+     * and are avoided where others fit.
+     *
+     * @param  list<string>  $ids  Game ids and Drill ids
+     */
+    public function after(array $ids, string $on): self
+    {
+        return new self([...$this->lastPlayed, ...array_fill_keys($ids, $on)], $ids, $this->focus);
+    }
+
     /**
      * A Focus match first, then never played, then the longest since; a name breaks a tie.
      *
