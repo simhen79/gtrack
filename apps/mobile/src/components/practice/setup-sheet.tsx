@@ -12,6 +12,7 @@ import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
 import { CATEGORIES, CategoryBadge, SplitBar, SplitNotes } from '@/components/practice/parts';
 import { SheetScrollView } from '@/components/sheet-scroll-view';
+import { pickHint } from '@/lib/pick';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
@@ -35,7 +36,7 @@ export function setupQuery(setup: Setup) {
 
 /**
  * Today's setup, changed in a draft: closing the sheet without "Regenerate with this setup"
- * changes nothing. The split at the top comes from the server as the controls move; offline,
+ * changes nothing. The split near the top comes from the server as the controls move; offline,
  * the controls stay and the split is left out.
  */
 export function SetupSheet({
@@ -140,7 +141,13 @@ function SetupBody({
         Today’s setup
       </BottomSheet.Title>
 
-      {/* The split sits at the top so it moves as the controls change. */}
+      {/* The pick and the split sit at the top so the split moves as the controls change. */}
+      <CategoryPick
+        picked={draft.sg_categories}
+        unavailable={split?.unavailable ?? []}
+        split={split?.categories}
+        onChange={(sg_categories) => onChange({ ...draft, sg_categories })}
+      />
       {split && split.categories.length > 0 && (
         <View className="gap-2 rounded-[18px] bg-surface-secondary p-4">
           <SplitBar categories={split.categories} height="h-5" />
@@ -160,11 +167,6 @@ function SetupBody({
           ))}
         </View>
       )}
-      <CategoryPick
-        picked={draft.sg_categories}
-        unavailable={split?.unavailable ?? []}
-        onChange={(sg_categories) => onChange({ ...draft, sg_categories })}
-      />
 
       {split && (
         <SplitNotes
@@ -314,12 +316,15 @@ function SetupBody({
 function CategoryPick({
   picked,
   unavailable,
+  split,
   onChange,
 }: {
   picked: SgCategory[];
   unavailable: SplitData['unavailable'];
+  split: SplitData['categories'] | undefined;
   onChange: (picked: SgCategory[]) => void;
 }) {
+  const categories = Object.keys(CATEGORIES) as SgCategory[];
   const reason = (category: SgCategory) =>
     unavailable.find((skip) => skip.sg_category === category)?.reason;
   const toggle = (category: SgCategory) => {
@@ -327,7 +332,7 @@ function CategoryPick({
       ? picked.filter((other) => other !== category)
       : [...picked, category].slice(-2);
     // Kept in the fixed SG Category order.
-    onChange((Object.keys(CATEGORIES) as SgCategory[]).filter((other) => next.includes(other)));
+    onChange(categories.filter((other) => next.includes(other)));
   };
 
   return (
@@ -335,7 +340,7 @@ function CategoryPick({
       <Text className="text-[13px] text-foreground" style={{ fontFamily: fonts.bold }}>
         SG Categories
       </Text>
-      <View className="flex-row flex-wrap gap-2">
+      <View className="flex-row flex-wrap items-start gap-2">
         <Chip
           variant="tertiary"
           background={null}
@@ -351,47 +356,48 @@ function CategoryPick({
             Automatic
           </Chip.Label>
         </Chip>
-        {(Object.keys(CATEGORIES) as SgCategory[]).map((category) => {
+        {categories.map((category) => {
           const on = picked.includes(category);
-          const disabled = !on && reason(category) !== undefined;
+          const why = reason(category);
+          const disabled = !on && why !== undefined;
           return (
-            <Chip
-              key={category}
-              variant="tertiary"
-              background={null}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: on, disabled }}
-              accessibilityLabel={CATEGORIES[category].name}
-              disabled={disabled}
-              onPress={() => toggle(category)}
-              className={`rounded-[6px] px-3 py-2 ${on ? CATEGORIES[category].bg : 'bg-surface-secondary'} ${disabled ? 'opacity-40' : ''}`}
-            >
-              <Chip.Label
-                className={`text-[13px] ${on ? 'text-cat-foreground' : 'text-foreground'}`}
-                style={{ fontFamily: fonts.extraBold }}
+            <View key={category} className="max-w-[120px] items-center gap-1">
+              <Chip
+                variant="tertiary"
+                background={null}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on, disabled }}
+                accessibilityLabel={CATEGORIES[category].name}
+                accessibilityHint={why}
+                disabled={disabled}
+                onPress={() => toggle(category)}
+                className={`rounded-[6px] px-3 py-2 ${on ? CATEGORIES[category].bg : 'bg-surface-secondary'} ${disabled ? 'opacity-40' : ''}`}
               >
-                {CATEGORIES[category].code}
-              </Chip.Label>
-            </Chip>
+                <Chip.Label
+                  className={`text-[13px] ${on ? 'text-cat-foreground' : 'text-foreground'}`}
+                  style={{ fontFamily: fonts.extraBold }}
+                >
+                  {CATEGORIES[category].code}
+                </Chip.Label>
+              </Chip>
+              {why !== undefined && (
+                <Text
+                  className="text-center text-[11px] text-muted"
+                  style={{ fontFamily: fonts.body }}
+                >
+                  {why}
+                </Text>
+              )}
+            </View>
           );
         })}
       </View>
       <Text className="text-[13px] text-muted" style={{ fontFamily: fonts.body }}>
-        {picked.length === 0
-          ? 'Automatic: the two weakest SG Categories today’s Facilities allow.'
-          : picked.length === 1
-            ? `All the time after the warm-up on ${CATEGORIES[picked[0]].name}.`
-            : 'Split 2:1 towards the weaker.'}
+        {pickHint(
+          picked.map((category) => CATEGORIES[category].name),
+          split,
+        )}
       </Text>
-      {unavailable.map((skip) => (
-        <Text
-          key={skip.sg_category}
-          className="text-[13px] text-muted"
-          style={{ fontFamily: fonts.body }}
-        >
-          {CATEGORIES[skip.sg_category].name}: {skip.reason}.
-        </Text>
-      ))}
     </View>
   );
 }

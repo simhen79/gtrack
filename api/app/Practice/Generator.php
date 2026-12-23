@@ -66,7 +66,7 @@ class Generator
         $split = Split::for($setup, Ranking::current(), $eligible ?? Eligible::for($setup), $chosen);
         foreach ($split->unavailable as $skip) {
             if (in_array($skip['category'], $chosen ?? [], true)) {
-                throw ValidationException::withMessages(['sg_categories' => $skip['reason'].': pick another SG Category.']);
+                throw ValidationException::withMessages(['sg_categories' => ucfirst($skip['reason']).': pick another SG Category.']);
             }
         }
         if ($split->categories === []) {

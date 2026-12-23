@@ -884,7 +884,7 @@ it('refuses a pick no Facility allows today, three SG Categories, or the same on
 
     generateSession($this, setupFor($ground, ['facility_ids' => [facilityId('range_bay')], 'sg_categories' => ['approach', 'putting']]))
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['sg_categories' => 'no putting green today: pick another SG Category.']);
+        ->assertJsonValidationErrors(['sg_categories' => 'No putting green today: pick another SG Category.']);
     generateSession($this, setupFor($ground, ['sg_categories' => ['approach', 'putting', 'short_game']]))
         ->assertUnprocessable()
         ->assertJsonValidationErrors(['sg_categories' => 'Pick one or two SG Categories.']);
