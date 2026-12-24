@@ -49,6 +49,8 @@ function Screens() {
     headerShown: true,
     title: '',
     headerBackButtonDisplayMode: 'minimal',
+    // Hidden, but VoiceOver reads it; without it the button is named after the '(tabs)' group.
+    headerBackTitle: 'Back',
     headerShadowVisible: false,
     headerStyle: { backgroundColor: background },
     headerTintColor: foreground,
