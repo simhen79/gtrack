@@ -40,6 +40,7 @@
     "uniwind": "1.13.2"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "catalog:",
     "jest": "^30.5.2",
