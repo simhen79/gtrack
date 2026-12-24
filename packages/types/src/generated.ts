@@ -254,6 +254,7 @@ id: string,
 played_on: string,
 course_name: string,
 score: number,
+holes: number,
 sg_total: string,
 };
 export type Role = 'admin' | 'golfer';
