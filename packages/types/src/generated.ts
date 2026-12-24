@@ -1,3 +1,10 @@
+export type AdminBaselineData = {
+id: string,
+name: string,
+retired: boolean,
+is_default: boolean,
+rounds: number,
+};
 export type AdminUserData = {
 id: string,
 email: string,
@@ -12,7 +19,7 @@ permissions: string[],
 export type BaselineData = {
 id: string,
 name: string,
-is_default: boolean,
+retired: boolean,
 };
 export type CatalogueData = {
 games: GameVersionData[],

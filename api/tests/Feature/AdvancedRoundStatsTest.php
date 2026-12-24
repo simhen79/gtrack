@@ -161,7 +161,7 @@ it('saves Greens in Regulation from 0 to 100 and shows it back on Edit Round', f
 
 it('refuses advanced stats out of range, and keeps the Round unsaved', function (array $stats, string $field, string $message) {
     $this->actingAs(golfer())
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'stats' => advancedStats($stats)]))
+        ->post('/rounds', roundFields(['stats' => advancedStats($stats)]))
         ->assertSessionHasErrors([$field => $message]);
 
     $this->get('/rounds')->assertInertia(fn ($page) => $page->has('rounds', 0));
@@ -179,9 +179,9 @@ it('refuses a band value past two decimals, and a band that doesn\'t exist', fun
     $this->actingAs(golfer());
     $approach = bandIds()['approach'];
 
-    $this->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'bands' => [$approach['50–75 m'] => '-0.425']]))
+    $this->post('/rounds', roundFields(['bands' => [$approach['50–75 m'] => '-0.425']]))
         ->assertSessionHasErrors("bands.{$approach['50–75 m']}");
-    $this->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'bands' => ['not-a-band' => '0.10']]))
+    $this->post('/rounds', roundFields(['bands' => ['not-a-band' => '0.10']]))
         ->assertSessionHasErrors('bands');
 
     $this->get('/rounds')->assertInertia(fn ($page) => $page->has('rounds', 0));
@@ -211,7 +211,7 @@ it('never shows or changes another golfer\'s advanced stats', function () {
         fn () => tap(Round::factory()->create())->saveAdvancedStats(advancedStats(), []),
         fn (Round $round) => [
             test()->get("/rounds/{$round->id}/edit"),
-            test()->put("/rounds/{$round->id}", roundFields(['new_baseline' => 'Mine', 'stats' => advancedStats(['penalties' => 9])])),
+            test()->put("/rounds/{$round->id}", roundFields(['stats' => advancedStats(['penalties' => 9])])),
         ],
     );
 

@@ -1,4 +1,4 @@
-import { BookOpen, ChartLine, CircleDollar, Flag, House, Layers, ListUl, MapPin, Persons, Target } from '@gravity-ui/icons';
+import { BookOpen, ChartLine, CircleDollar, Flag, House, Layers, ListUl, MapPin, Persons, ScalesBalanced, Target } from '@gravity-ui/icons';
 import type { ComponentType, SVGProps } from 'react';
 
 export type NavItem = {
@@ -27,6 +27,7 @@ export const adminNav: (NavItem & { permission: string })[] = [
     { label: 'Catalogue', href: '/admin/catalogue', icon: BookOpen, permission: 'catalogue.write', within: ['/admin/drills', '/admin/games', '/admin/drafts'] },
     { label: 'Starting Levels', href: '/admin/starting-levels', icon: Layers, permission: 'catalogue.write' },
     { label: 'Courses', href: '/admin/courses', icon: Flag, permission: 'courses.manage' },
+    { label: 'Baselines', href: '/admin/baselines', icon: ScalesBalanced, permission: 'baselines.manage' },
     { label: 'LLM usage', href: '/admin/llm-usage', icon: CircleDollar, permission: 'usage.read_all' },
 ];
 

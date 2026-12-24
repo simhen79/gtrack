@@ -35,7 +35,7 @@ class HomeController extends Controller
     public function index(): Response
     {
         // The Baseline Trends opens on.
-        $baseline = Baseline::find(Setting::sole()->default_baseline_id) ?? Baseline::orderBy('name')->first();
+        $baseline = Baseline::find(Setting::sole()->default_baseline_id) ?? Baseline::forTrends()->first();
         $rounds = Round::with('sgBands', 'course')->where('baseline_id', $baseline?->id)->oldest('played_on')->oldest()->get();
         $bands = SgBand::inOrder()->get();
         $plan = WeeklyPlan::current();

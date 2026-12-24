@@ -16,7 +16,8 @@ class RoundFactory extends Factory
     public function definition(): array
     {
         return [
-            'baseline_id' => Baseline::factory(),
+            // The list default, as Round entry pre-selects it for a golfer with no default.
+            'baseline_id' => fn () => Baseline::where('is_default', true)->value('id') ?? Baseline::factory(),
             'played_on' => fake()->dateTimeBetween('-1 year')->format('Y-m-d'),
             'course_name' => fake()->city().' Golf Club',
             'holes' => 18,

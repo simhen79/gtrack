@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin\BaselinesController;
 use App\Http\Controllers\Admin\CatalogueController;
 use App\Http\Controllers\Admin\CoursesController;
 use App\Http\Controllers\Admin\DraftsController;
@@ -18,14 +19,14 @@ use App\Http\Controllers\PracticeController;
 use App\Http\Controllers\PracticeGroundsController;
 use App\Http\Controllers\PracticeSessionsController;
 use App\Http\Controllers\RoundsController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\TrendsController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::middleware(['auth', 'golfer.settings'])->group(function () {
     Route::get('/', [HomeController::class, 'index']);
-    Route::get('/settings', fn (Request $request) => Inertia::render('settings/index', ['googleLinked' => $request->user()->google_id !== null]))->name('settings');
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
+    Route::put('/settings/baseline', [SettingsController::class, 'updateBaseline']);
     Route::get('/settings/google', [GoogleController::class, 'link']);
     Route::get('/settings/google/callback', [GoogleController::class, 'linkCallback']);
     Route::resource('rounds', RoundsController::class);
@@ -105,4 +106,15 @@ Route::middleware(['auth', 'golfer.settings', 'can:courses.manage'])->prefix('ad
     Route::post('/courses/spellings', [CoursesController::class, 'mapSpelling'])->name('courses.spellings');
     Route::put('/courses/{course}', [CoursesController::class, 'update'])->name('courses.update');
     Route::delete('/courses/{course}', [CoursesController::class, 'destroy'])->name('courses.destroy');
+});
+
+Route::middleware(['auth', 'golfer.settings', 'can:baselines.manage'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/baselines', [BaselinesController::class, 'index'])->name('baselines.index');
+    Route::get('/baselines/create', [BaselinesController::class, 'index'])->name('baselines.create');
+    Route::post('/baselines', [BaselinesController::class, 'store'])->name('baselines.store');
+    Route::put('/baselines/{baseline}', [BaselinesController::class, 'update'])->name('baselines.update');
+    Route::post('/baselines/{baseline}/move', [BaselinesController::class, 'move'])->name('baselines.move');
+    Route::post('/baselines/{baseline}/retire', [BaselinesController::class, 'retire'])->name('baselines.retire');
+    Route::post('/baselines/{baseline}/default', [BaselinesController::class, 'makeDefault'])->name('baselines.default');
+    Route::delete('/baselines/{baseline}', [BaselinesController::class, 'destroy'])->name('baselines.destroy');
 });

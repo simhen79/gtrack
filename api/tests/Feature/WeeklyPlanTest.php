@@ -179,7 +179,7 @@ it('records the skip when the week\'s visits have no room left for an SG Categor
 
 it('offers a Weekly Plan when a Round is saved without one', function () {
     $this->actingAs(golfer())->followingRedirects()
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch']))
+        ->post('/rounds', roundFields())
         ->assertInertia(fn (Assert $page) => $page->hasFlash('plan_offer', ['kind' => 'plan', 'dates' => []]));
 });
 

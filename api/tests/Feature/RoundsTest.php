@@ -3,30 +3,23 @@
 use App\Models\Round;
 use App\Models\SgBand;
 
-it('lets a golfer with no Baselines add one inline at their first Round, and makes it their default', function () {
+it('saves a Round on a Baseline picked from the shared list', function () {
     $this->actingAs(golfer())
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch']))
+        ->post('/rounds', roundFields(['baseline_id' => baseline('10')->id]))
         ->assertRedirect('/rounds');
 
     $this->get('/rounds')->assertInertia(fn ($page) => $page
         ->component('rounds/index')
         ->has('rounds', 1)
         ->where('rounds.0.course_name', 'Royal Johannesburg East')
-        ->where('rounds.0.baseline', 'Scratch')
+        ->where('rounds.0.baseline', '10')
         ->where('rounds.0.sg_total', '-1.90'));
-
-    $this->get('/rounds/create')->assertInertia(fn ($page) => $page
-        ->component('rounds/edit')
-        ->has('baselines', 1)
-        ->where('baselines.0.name', 'Scratch')
-        ->where('baselines.0.is_default', true));
 });
 
 it('pre-fills a new Round with the course and handicap details of the last Round', function () {
     $this->actingAs(golfer());
-    $this->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'played_on' => '2026-11-01', 'course_id' => course('Older Course')->id, 'course_tee_id' => null]));
-    $this->post('/rounds', roundFields(['new_baseline' => 'Tour', 'played_on' => '2026-11-15', 'holes' => 9, 'par' => 36, 'course_tee_id' => teeId(course(), 'Blue'), 'handicap_index' => '11.8', 'course_handicap' => 6]));
-    $tour = $this->get('/rounds/create')->inertiaProps('baselines.1');
+    $this->post('/rounds', roundFields(['played_on' => '2026-11-01', 'course_id' => course('Older Course')->id, 'course_tee_id' => null]));
+    $this->post('/rounds', roundFields(['played_on' => '2026-11-15', 'holes' => 9, 'par' => 36, 'course_tee_id' => teeId(course(), 'Blue'), 'handicap_index' => '11.8', 'course_handicap' => 6, 'baseline_id' => baseline('Tour')->id]));
 
     $this->travelTo('2026-11-17 22:30', fn () => $this->get('/rounds/create')->assertInertia(fn ($page) => $page
         ->where('round.id', null)
@@ -37,7 +30,8 @@ it('pre-fills a new Round with the course and handicap details of the last Round
         ->where('round.par', 36)
         ->where('round.handicap_index', '11.8')
         ->where('round.course_handicap', 6)
-        ->where('round.baseline_id', $tour['id'])
+        // The Baseline is pre-selected, not carried over.
+        ->where('round.baseline_id', baseline('0')->id)
         ->where('round.score', null)
         ->where('round.sg_putting', null)));
 });
@@ -48,8 +42,8 @@ it('starts a golfer\'s first Round with nothing carried over but 18 holes', func
         ->where('round.course', null)
         ->where('round.holes', 18)
         ->where('round.handicap_index', null)
-        ->where('round.baseline_id', null)
-        ->has('baselines', 0));
+        ->where('round.baseline_id', baseline('0')->id)
+        ->has('baselines', 7));
 });
 
 it('refuses a Round missing required fields and names each one', function () {
@@ -62,7 +56,7 @@ it('refuses a Round missing required fields and names each one', function () {
             'score' => 'The Score field is required.',
             'handicap_index' => 'The Handicap Index field is required.',
             'course_handicap' => 'The Course Handicap field is required.',
-            'baseline_id' => 'Pick a Baseline or add a new one.',
+            'baseline_id' => 'Pick a Baseline.',
             'sg_off_the_tee' => 'The Off the Tee field is required.',
             'sg_approach' => 'The Approach field is required.',
             'sg_short_game' => 'The Short Game field is required.',
@@ -74,7 +68,7 @@ it('refuses a Round missing required fields and names each one', function () {
 
 it('saves a Round without a Tee or par', function () {
     $this->actingAs(golfer())
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'course_tee_id' => null, 'par' => null]))
+        ->post('/rounds', roundFields(['course_tee_id' => null, 'par' => null]))
         ->assertSessionHasNoErrors();
 
     $this->get('/rounds')->assertInertia(fn ($page) => $page->has('rounds', 1));
@@ -82,7 +76,7 @@ it('saves a Round without a Tee or par', function () {
 
 it('refuses holes other than 9 or 18, and Strokes Gained past two decimals', function (array $bad, string $field) {
     $this->actingAs(golfer())
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch', ...$bad]))
+        ->post('/rounds', roundFields([...$bad]))
         ->assertSessionHasErrors($field);
 })->with([
     'holes 12' => [['holes' => 12], 'holes'],
@@ -90,16 +84,6 @@ it('refuses holes other than 9 or 18, and Strokes Gained past two decimals', fun
     'not a number' => [['sg_putting' => '1,05'], 'sg_putting'],
     'two decimal points' => [['sg_putting' => '1.2.3'], 'sg_putting'],
 ]);
-
-it('refuses a Baseline that belongs to another golfer', function () {
-    $other = golfer();
-    $this->actingAs($other)->post('/rounds', roundFields(['new_baseline' => 'Theirs']));
-    $theirs = $this->get('/rounds/create')->inertiaProps('baselines.0.id');
-
-    $this->actingAs(golfer())
-        ->post('/rounds', roundFields(['baseline_id' => $theirs]))
-        ->assertSessionHasErrors('baseline_id');
-});
 
 it('opens a saved Round for editing and saves the change', function () {
     $this->actingAs(golfer());
@@ -136,13 +120,13 @@ it('returns an Edit Round that wasn’t saved to its form, with each field’s o
 
 it('gives each Round on the Rounds page the name of its Baseline', function () {
     $this->actingAs(golfer());
-    $this->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'played_on' => '2026-11-01']));
-    $this->post('/rounds', roundFields(['new_baseline' => 'Tour', 'played_on' => '2026-11-15']));
+    $this->post('/rounds', roundFields(['played_on' => '2026-11-01', 'baseline_id' => baseline('10')->id]));
+    $this->post('/rounds', roundFields(['played_on' => '2026-11-15', 'baseline_id' => baseline('Tour')->id]));
 
     $this->get('/rounds')->assertInertia(fn ($page) => $page
         ->has('rounds', 2)
         ->where('rounds.0.baseline', 'Tour')
-        ->where('rounds.1.baseline', 'Scratch'));
+        ->where('rounds.1.baseline', '10'));
 });
 
 it('opens a Round on its own page with everything entered for it', function () {
@@ -151,7 +135,7 @@ it('opens a Round on its own page with everything entered for it', function () {
     $id = enterRound([
         'course_tee_id' => teeId(course(), 'Blue'),
         'bands' => [$band->id => '-1.25'],
-        'new_baseline' => 'Scratch',
+        'baseline_id' => baseline('10')->id,
         'played_on' => '2026-11-01',
         'score' => 84,
         'sg_putting' => '-1.25',
@@ -163,7 +147,7 @@ it('opens a Round on its own page with everything entered for it', function () {
         ->where('round.id', $id)
         ->where('round.played_on', '2026-11-01')
         ->where('round.score', 84)
-        ->where('round.baseline', 'Scratch')
+        ->where('round.baseline', '10')
         ->where('round.sg_putting', '-1.25')
         ->where('round.course_name', course()->name)
         ->where('round.tees', 'Blue')
@@ -188,7 +172,7 @@ it('never shows, opens, changes or deletes another golfer\'s Round', function ()
         fn (Round $round) => [
             test()->get("/rounds/{$round->id}"),
             test()->get("/rounds/{$round->id}/edit"),
-            test()->put("/rounds/{$round->id}", roundFields(['new_baseline' => 'Mine'])),
+            test()->put("/rounds/{$round->id}", roundFields()),
             test()->delete("/rounds/{$round->id}"),
         ],
     );

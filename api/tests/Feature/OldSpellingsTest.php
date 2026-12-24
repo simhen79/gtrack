@@ -10,7 +10,7 @@ it('lists each course name typed on old Rounds once, ignoring case and spaces at
     oldRound($ann, ['course_name' => 'Glendower']);
     oldRound($ann, ['course_name' => 'Glendower']);
     $this->actingAs($ann);
-    enterRound(['new_baseline' => 'On the list']);
+    enterRound();
 
     $this->actingAs(admin())->get('/admin/courses')->assertInertia(fn ($page) => $page
         ->has('spellings', 3)

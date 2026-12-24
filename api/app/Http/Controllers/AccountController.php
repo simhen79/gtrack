@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Round;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,10 +26,6 @@ class AccountController extends Controller
             DB::table('sessions')->where('user_id', $user->id)->delete();
             $user->tokens()->delete();
             $user->oneTimePasswords()->delete();
-
-            // A Round holds its Baseline back from the cascade, so Rounds go first.
-            // The golfer scope keeps this to the current golfer's Rounds.
-            Round::query()->delete();
 
             // Golfer-owned tables cascade from the user; HasRoles detaches the roles.
             $user->delete();

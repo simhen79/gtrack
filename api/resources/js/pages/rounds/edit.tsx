@@ -1,4 +1,19 @@
-import { Button, Card, ComboBox, FieldError, Input, Label, Link, ListBox, NumberField, TextField, ToggleButton, ToggleButtonGroup } from '@heroui/react';
+import {
+    Button,
+    Card,
+    ComboBox,
+    Description,
+    FieldError,
+    Input,
+    Label,
+    Link,
+    ListBox,
+    NumberField,
+    Select,
+    TextField,
+    ToggleButton,
+    ToggleButtonGroup,
+} from '@heroui/react';
 import { parseSG } from '@gtrack/design';
 import type { BaselineData, CourseData, CourseTeeData, RoundFormData, RoundStatsData, SgBandData, SgCategory } from '@gtrack/types';
 import { Head, useForm } from '@inertiajs/react';
@@ -27,15 +42,8 @@ type SgField = (typeof SG_CATEGORIES)[number]['field'];
 
 const DETAIL_FIELDS = ['played_on', 'course_id', 'course_tee_id', 'holes', 'par', 'handicap_index', 'course_handicap'];
 
-/** Picks the new-Baseline text field instead of an existing Baseline. */
-const NEW_BASELINE = 'new';
-
-/**
- * HeroUI selects a ToggleButton in accent-soft; the design system selects it on segment,
- * over a surface-secondary track so the unselected options still read as buttons.
- */
+/** HeroUI selects a ToggleButton in accent-soft; the design system selects it on segment. */
 const SELECTED_SEGMENT = 'data-[selected=true]:bg-segment data-[selected=true]:text-segment-foreground';
-const TRACK = 'w-max rounded-full bg-surface-secondary p-1';
 
 /**
  * Holes is one control sized like the inputs beside it: 36px with a 12px corner. Its two
@@ -62,7 +70,7 @@ type RoundForm = ReturnType<typeof useRoundForm>;
  */
 export default function EditRound({ round, baselines, sg_bands }: Props) {
     const wide = useMediaQuery(WIDE);
-    const form = useRoundForm(round, baselines, sg_bands);
+    const form = useRoundForm(round, sg_bands);
 
     return (
         <>
@@ -79,7 +87,7 @@ EditRound.layout = ({ round }: Props) => ({ title: round.id === null ? 'Enter a 
  * Putting is entered, that SG Category's value is the sum of its bands, as the server
  * will save it.
  */
-function useRoundForm(round: RoundFormData, baselines: BaselineData[], sgBands: SgBandData[]) {
+function useRoundForm(round: RoundFormData, sgBands: SgBandData[]) {
     const editing = round.id !== null;
     const form = useForm({
         played_on: round.played_on,
@@ -91,8 +99,7 @@ function useRoundForm(round: RoundFormData, baselines: BaselineData[], sgBands: 
         score: round.score?.toString() ?? '',
         handicap_index: round.handicap_index ?? '',
         course_handicap: round.course_handicap?.toString() ?? '',
-        baseline_id: round.baseline_id ?? (baselines.length === 0 ? NEW_BASELINE : ''),
-        new_baseline: '',
+        baseline_id: round.baseline_id ?? '',
         sg_off_the_tee: round.sg_off_the_tee ?? '',
         sg_approach: round.sg_approach ?? '',
         sg_short_game: round.sg_short_game ?? '',
@@ -126,12 +133,11 @@ function useRoundForm(round: RoundFormData, baselines: BaselineData[], sgBands: 
 
     const submit = (event?: FormEvent) => {
         event?.preventDefault();
-        form.transform(({ baseline_id, new_baseline, course, ...data }) => ({
+        form.transform(({ baseline_id, course, ...data }) => ({
             ...data,
             course_id: course?.id ?? null,
             ...Object.fromEntries(SG_CATEGORIES.map(({ field }) => [field, sgForServer(sg(field))])),
-            baseline_id: baseline_id === NEW_BASELINE ? null : baseline_id,
-            new_baseline: baseline_id === NEW_BASELINE ? new_baseline : null,
+            baseline_id: baseline_id || null,
             par: data.par || null,
             bands: Object.fromEntries(enteredBands.map(([id, value]) => [id, sgForServer(value)])),
         }));
@@ -489,50 +495,37 @@ function HolesPicker({ form }: { form: RoundForm }) {
     );
 }
 
-/** `compact` shortens the hint, for the phone layout where it sits beside Score. */
+/**
+ * The pickable Baselines in list order, with the one the server pre-selected; an edited Round on a
+ * Baseline since retired lists that one too. `compact` shortens the hint, for the phone layout
+ * where it sits beside Score.
+ */
 function BaselinePicker({ form, baselines, compact = false }: { form: RoundForm; baselines: BaselineData[]; compact?: boolean }) {
     return (
-        <div className="flex flex-col gap-2">
-            <div className="flex flex-col">
-                <span className="text-sm font-medium">Baseline</span>
-                <span className="text-[13px] text-muted">
-                    {compact
-                        ? 'What your Strokes Gained is measured against.'
-                        : 'Who your Strokes Gained is measured against, such as Tour, scratch or a 10 handicap. Trends only compare Rounds on the same Baseline.'}
-                </span>
-            </div>
-            <ToggleButtonGroup
-                aria-label="Baseline"
-                data-has-error={form.errors.baseline_id ? true : undefined}
-                selectionMode="single"
-                disallowEmptySelection
-                className={`flex-wrap ${TRACK}`}
-                selectedKeys={form.data.baseline_id ? [form.data.baseline_id] : []}
-                onSelectionChange={(keys) => form.setData('baseline_id', String([...keys][0]))}
-            >
-                {baselines.map((baseline) => (
-                    <ToggleButton key={baseline.id} id={baseline.id} className={SELECTED_SEGMENT}>
-                        {baseline.name}
-                    </ToggleButton>
-                ))}
-                <ToggleButton id={NEW_BASELINE} className={SELECTED_SEGMENT}>
-                    + New
-                </ToggleButton>
-            </ToggleButtonGroup>
-            {form.data.baseline_id === NEW_BASELINE && (
-                <TextField
-                    name="new_baseline"
-                    aria-label="New Baseline name"
-                    isInvalid={'new_baseline' in form.errors}
-                    value={form.data.new_baseline}
-                    onChange={(value) => form.setData('new_baseline', value)}
-                >
-                    <Input placeholder="e.g. Scratch" />
-                    <FieldError>{form.errors.new_baseline}</FieldError>
-                </TextField>
-            )}
-            {form.errors.baseline_id && <p className="text-sm text-danger">{form.errors.baseline_id}</p>}
-        </div>
+        <Select
+            isRequired
+            isInvalid={'baseline_id' in form.errors}
+            placeholder="Pick a Baseline"
+            value={form.data.baseline_id || null}
+            onChange={(key) => key !== null && form.setData('baseline_id', String(key))}
+        >
+            <Label>Baseline</Label>
+            <Select.Trigger>
+                <Select.Value />
+                <Select.Indicator />
+            </Select.Trigger>
+            <Select.Popover>
+                <ListBox>
+                    {baselines.map((baseline) => (
+                        <ListBox.Item key={baseline.id} id={baseline.id} textValue={baseline.name}>
+                            {baseline.retired ? `${baseline.name} (retired)` : baseline.name}
+                        </ListBox.Item>
+                    ))}
+                </ListBox>
+            </Select.Popover>
+            {!compact && <Description>Who your Strokes Gained is measured against. Trends only compare Rounds on the same Baseline.</Description>}
+            <FieldError>{form.errors.baseline_id}</FieldError>
+        </Select>
     );
 }
 
