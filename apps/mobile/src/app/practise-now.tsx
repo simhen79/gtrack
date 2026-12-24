@@ -248,15 +248,16 @@ export default function PractiseNow() {
               <Text
                 className="text-[12px] text-muted"
                 style={{ fontFamily: fonts.body }}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 {facilities
                   .filter((facility) => setup.facility_ids.includes(facility.id))
                   .map((facility) => FACILITY_SHORT[facility.key] ?? facility.name)
                   .join(', ')}
                 {setup.ball_cap ? ` · ${setup.ball_cap} balls` : ''}
+                {/* Non-breaking spaces keep the pick together when the line wraps. */}
                 {setup.sg_categories.length > 0
-                  ? ` · ${setup.sg_categories.map((category) => CATEGORIES[category].code).join(', ')}`
+                  ? ` ·\u00a0${setup.sg_categories.map((category) => CATEGORIES[category].code).join(',\u00a0')}`
                   : ''}
               </Text>
             </View>
