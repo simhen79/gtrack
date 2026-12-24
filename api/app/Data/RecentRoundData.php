@@ -15,12 +15,13 @@ class RecentRoundData extends Data
         public string $played_on,
         public string $course_name,
         public int $score,
+        public int $holes,
         /** As entered, not per 18. */
         public string $sg_total,
     ) {}
 
     public static function fromRound(Round $round): self
     {
-        return new self($round->id, $round->played_on->toDateString(), $round->courseName(), $round->score, $round->sgTotal());
+        return new self($round->id, $round->played_on->toDateString(), $round->courseName(), $round->score, $round->holes, $round->sgTotal());
     }
 }
