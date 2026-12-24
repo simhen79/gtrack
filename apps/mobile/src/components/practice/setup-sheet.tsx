@@ -1,16 +1,18 @@
 import type {
   FacilityData,
   PracticeGroundData,
+  SgCategory,
   SplitData,
   UnplannedSetupData,
 } from '@gtrack/types';
-import { BottomSheet, Button, Slider } from 'heroui-native';
+import { BottomSheet, Button, Chip, Slider } from 'heroui-native';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
 import { CATEGORIES, CategoryBadge, SplitBar, SplitNotes } from '@/components/practice/parts';
 import { SheetScrollView } from '@/components/sheet-scroll-view';
+import { pickHint } from '@/lib/pick';
 import { useSession } from '@/lib/session';
 import { fonts } from '@/lib/theme';
 
@@ -28,12 +30,13 @@ export function setupQuery(setup: Setup) {
     `minutes=${setup.minutes}`,
     ...setup.facility_ids.map((id) => `facility_ids[]=${encodeURIComponent(id)}`),
     `ball_cap=${setup.ball_cap ?? ''}`,
+    ...setup.sg_categories.map((category) => `sg_categories[]=${category}`),
   ].join('&');
 }
 
 /**
  * Today's setup, changed in a draft: closing the sheet without "Regenerate with this setup"
- * changes nothing. The split at the top comes from the server as the controls move; offline,
+ * changes nothing. The split near the top comes from the server as the controls move; offline,
  * the controls stay and the split is left out.
  */
 export function SetupSheet({
@@ -96,6 +99,17 @@ function SetupBody({
   const ground = grounds.find((other) => other.id === draft.practice_ground_id);
   const query = setupQuery(draft);
 
+  // An SG Category today's Facilities can no longer serve drops out of the pick.
+  useEffect(() => {
+    const dropped = split?.unavailable.map((skip) => skip.sg_category) ?? [];
+    if (draft.sg_categories.some((category) => dropped.includes(category))) {
+      onChange({
+        ...draft,
+        sg_categories: draft.sg_categories.filter((category) => !dropped.includes(category)),
+      });
+    }
+  }, [split, draft, onChange]);
+
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
@@ -127,7 +141,13 @@ function SetupBody({
         Today’s setup
       </BottomSheet.Title>
 
-      {/* The split sits at the top so it moves as the controls change. */}
+      {/* The pick and the split sit at the top so the split moves as the controls change. */}
+      <CategoryPick
+        picked={draft.sg_categories}
+        unavailable={split?.unavailable ?? []}
+        split={split?.categories}
+        onChange={(sg_categories) => onChange({ ...draft, sg_categories })}
+      />
       {split && split.categories.length > 0 && (
         <View className="gap-2 rounded-[18px] bg-surface-secondary p-4">
           <SplitBar categories={split.categories} height="h-5" />
@@ -147,6 +167,7 @@ function SetupBody({
           ))}
         </View>
       )}
+
       {split && (
         <SplitNotes
           skips={split.skips}
@@ -284,5 +305,99 @@ function SetupBody({
         <Button.Label>Regenerate with this setup</Button.Label>
       </Button>
     </SheetScrollView>
+  );
+}
+
+/**
+ * Automatic (the two weakest the Facilities allow) or one or two SG Categories of the golfer's
+ * choosing. A third pick replaces the earlier of the two. One today's Facilities can't serve is
+ * disabled, with its reason underneath.
+ */
+function CategoryPick({
+  picked,
+  unavailable,
+  split,
+  onChange,
+}: {
+  picked: SgCategory[];
+  unavailable: SplitData['unavailable'];
+  split: SplitData['categories'] | undefined;
+  onChange: (picked: SgCategory[]) => void;
+}) {
+  const categories = Object.keys(CATEGORIES) as SgCategory[];
+  const reason = (category: SgCategory) =>
+    unavailable.find((skip) => skip.sg_category === category)?.reason;
+  const toggle = (category: SgCategory) => {
+    const next = picked.includes(category)
+      ? picked.filter((other) => other !== category)
+      : [...picked, category].slice(-2);
+    // Kept in the fixed SG Category order.
+    onChange(categories.filter((other) => next.includes(other)));
+  };
+
+  return (
+    <View className="gap-2">
+      <Text className="text-[13px] text-foreground" style={{ fontFamily: fonts.bold }}>
+        SG Categories
+      </Text>
+      <View className="flex-row flex-wrap items-start gap-2">
+        <Chip
+          variant="tertiary"
+          background={null}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: picked.length === 0 }}
+          onPress={() => onChange([])}
+          className={`rounded-[6px] px-3 py-2 ${picked.length === 0 ? 'bg-segment' : 'bg-surface-secondary'}`}
+        >
+          <Chip.Label
+            className={`text-[13px] ${picked.length === 0 ? 'text-segment-foreground' : 'text-foreground'}`}
+            style={{ fontFamily: fonts.bold }}
+          >
+            Automatic
+          </Chip.Label>
+        </Chip>
+        {categories.map((category) => {
+          const on = picked.includes(category);
+          const why = reason(category);
+          const disabled = !on && why !== undefined;
+          return (
+            <View key={category} className="max-w-[120px] items-center gap-1">
+              <Chip
+                variant="tertiary"
+                background={null}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on, disabled }}
+                accessibilityLabel={CATEGORIES[category].name}
+                accessibilityHint={why}
+                disabled={disabled}
+                onPress={() => toggle(category)}
+                className={`rounded-[6px] px-3 py-2 ${on ? CATEGORIES[category].bg : 'bg-surface-secondary'} ${disabled ? 'opacity-40' : ''}`}
+              >
+                <Chip.Label
+                  className={`text-[13px] ${on ? 'text-cat-foreground' : 'text-foreground'}`}
+                  style={{ fontFamily: fonts.extraBold }}
+                >
+                  {CATEGORIES[category].code}
+                </Chip.Label>
+              </Chip>
+              {why !== undefined && (
+                <Text
+                  className="text-center text-[11px] text-muted"
+                  style={{ fontFamily: fonts.body }}
+                >
+                  {why}
+                </Text>
+              )}
+            </View>
+          );
+        })}
+      </View>
+      <Text className="text-[13px] text-muted" style={{ fontFamily: fonts.body }}>
+        {pickHint(
+          picked.map((category) => CATEGORIES[category].name),
+          split,
+        )}
+      </Text>
+    </View>
   );
 }

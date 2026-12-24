@@ -43,4 +43,13 @@ class PracticeSessionsController extends Controller
 
         return $this->show($practiceSession->fresh());
     }
+
+    /** The Session Note has its own save: the phone's uploads stop once the session has ended. */
+    public function note(Request $request, PracticeSession $practiceSession): PracticeSessionData
+    {
+        $request->validate(['session_note' => ['present', 'nullable', 'string', 'max:2000']]);
+        $practiceSession->writeNote($request->input('session_note'));
+
+        return $this->show($practiceSession->fresh());
+    }
 }

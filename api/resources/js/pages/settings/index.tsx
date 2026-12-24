@@ -1,6 +1,7 @@
-import type { BaselineData } from '@gtrack/types';
+import type { BagData, BaselineData } from '@gtrack/types';
 import { Alert, Card, Chip, Description, FieldError, Label, ListBox, Select } from '@heroui/react';
 import { Head, router, usePage } from '@inertiajs/react';
+import { BagForm } from '../../components/bag-form';
 import { ConfirmDialog } from '../../components/confirm-dialog';
 import { ContinueWithGoogle } from '../../components/continue-with-google';
 import type { ShellProps } from '../../layouts/app-shell';
@@ -12,13 +13,15 @@ type Props = {
     baselines: BaselineData[];
     /** The golfer's own default, which may since have been retired. */
     default_baseline: BaselineData | null;
+    bag: BagData;
 };
 
-export default function Settings({ googleLinked, baselines, default_baseline }: Props) {
+export default function Settings({ googleLinked, baselines, default_baseline, bag }: Props) {
     return (
         <div className="flex flex-col gap-4">
             <Head title="Settings" />
             <DefaultBaseline baselines={baselines} value={default_baseline} />
+            <Bag bag={bag} />
             <LinkGoogle linked={googleLinked} />
             <DeleteAccount />
         </div>
@@ -77,6 +80,21 @@ function DefaultBaseline({ baselines, value }: { baselines: BaselineData[]; valu
                         <span>{value.name} can’t be picked for new Rounds. Pick another Baseline.</span>
                     </div>
                 )}
+            </Card.Content>
+        </Card>
+    );
+}
+
+/** The clubs the golfer carries, as asked for at first sign-in. */
+function Bag({ bag }: { bag: BagData }) {
+    return (
+        <Card className="w-full max-w-sm">
+            <Card.Header>
+                <Card.Title>Bag</Card.Title>
+                <Card.Description>The clubs you carry. Games played through several clubs use these.</Card.Description>
+            </Card.Header>
+            <Card.Content>
+                <BagForm bag={bag} />
             </Card.Content>
         </Card>
     );

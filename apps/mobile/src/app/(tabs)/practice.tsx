@@ -3,6 +3,7 @@ import type {
   PracticeGroundsData,
   PracticeSessionData,
   SessionItemData,
+  SessionNoteData,
   WeeklyPlanData,
   WeekSplitData,
 } from '@gtrack/types';
@@ -13,6 +14,7 @@ import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-na
 import { useCSSVariable } from 'uniwind';
 import { ItemRow } from '@/components/practice/item-row';
 import { ItemSheet } from '@/components/practice/item-sheet';
+import { LastSessionNote } from '@/components/practice/last-session-note';
 import { CATEGORIES, CategoryBadge, NoConnection, SplitBar } from '@/components/practice/parts';
 import { VisitFields, type VisitDraft } from '@/components/practice/visit-fields';
 import { WeekStrip, type StripDay } from '@/components/practice/week-strip';
@@ -50,8 +52,11 @@ export default function Practice() {
     setProblem(null);
     try {
       // A Practice Session left on the phone is carried on, even offline.
-      const local = await (await liveStore()).resume();
+      const live = await liveStore();
+      const local = await live.resume();
       setOnPhone(local?.id ?? null);
+      // A Session Note written offline goes up first, so the latest one below includes it.
+      if (!local) await live.sync();
       const [plan, loaded] = await Promise.all([
         call<CurrentWeeklyPlanData>('/weekly-plan'),
         call<PracticeGroundsData>('/practice-grounds'),
@@ -112,11 +117,17 @@ export default function Practice() {
     <PlanPager
       plan={current.weekly_plan}
       today={current.today}
+      lastNote={current.latest_session_note}
       onPhone={onPhone}
       onChanged={load}
     />
   ) : (
-    <CreatePager today={current.today} grounds={grounds} onCreated={load} />
+    <CreatePager
+      today={current.today}
+      grounds={grounds}
+      lastNote={current.latest_session_note}
+      onCreated={load}
+    />
   );
 }
 
@@ -151,11 +162,13 @@ function usePager(days: string[], first: string) {
 function PlanPager({
   plan,
   today,
+  lastNote,
   onPhone,
   onChanged,
 }: {
   plan: WeeklyPlanData;
   today: string;
+  lastNote: SessionNoteData | null;
   onPhone: string | null;
   onChanged: () => void;
 }) {
@@ -169,6 +182,8 @@ function PlanPager({
   } | null>(null);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
+  // The bar over the pages' foot grows with the Session Note, so the pages leave room for it.
+  const [barHeight, setBarHeight] = useState(0);
   const openDay = plan.days.find((day) => day.date === pager.open)!;
   const inProgress =
     onPhone ?? plan.days.find((day) => day.state === 'in_progress')?.session?.id ?? null;
@@ -239,7 +254,8 @@ function PlanPager({
           <ScrollView
             key={date}
             style={{ width: pager.width }}
-            contentContainerClassName="gap-4 px-4 pb-32"
+            contentContainerClassName="gap-4 px-4"
+            contentContainerStyle={{ paddingBottom: Math.max(128, barHeight + 16) }}
           >
             <Text className="text-[20px] text-foreground" style={{ fontFamily: fonts.extraBold }}>
               {longDate(date)}
@@ -291,7 +307,11 @@ function PlanPager({
         ))}
       </ScrollView>
 
-      <View className="absolute inset-x-0 bottom-0 bg-background px-4 pt-3 pb-4">
+      <View
+        className="absolute inset-x-0 bottom-0 gap-3 bg-background px-4 pt-3 pb-4"
+        onLayout={(event) => setBarHeight(event.nativeEvent.layout.height)}
+      >
+        {lastNote && !inProgress && <LastSessionNote note={lastNote} />}
         {inProgress ? (
           <Button onPress={() => router.push(`/live/${inProgress}`)}>
             <Button.Label style={{ fontFamily: fonts.extraBold }}>
@@ -415,10 +435,12 @@ const firstMessages = (errors: Record<string, string[]>) =>
 function CreatePager({
   today,
   grounds,
+  lastNote,
   onCreated,
 }: {
   today: string;
   grounds: PracticeGroundsData;
+  lastNote: SessionNoteData | null;
   onCreated: () => void;
 }) {
   const { call } = useSession();
@@ -498,6 +520,8 @@ function CreatePager({
             </Text>
           </Pressable>
         </View>
+        {/* Without a plan, Practise now is the Start, so the note sits by it. */}
+        {lastNote && <LastSessionNote note={lastNote} />}
         <Text className="text-[13px] text-muted" style={{ fontFamily: fonts.body }}>
           {draft.length} {draft.length === 1 ? 'visit' : 'visits'} ·{' '}
           {draft.reduce((sum, visit) => sum + visit.minutes, 0)} min. Swipe through the days.

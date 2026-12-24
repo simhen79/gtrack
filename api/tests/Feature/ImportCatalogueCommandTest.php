@@ -91,6 +91,28 @@ it('says when a loaded Game or Drill differs from the file, and leaves it as loa
         ->where('drills.0.setup', 'Two tees just wider than the putter head, a putter\'s length from the hole.'));
 });
 
+it('loads a Streak Game with its goal and a Level\'s own goal, and finds no difference when run again', function () {
+    $file = catalogueFixtureWith(function (array $game) {
+        $game['score'] = ['better' => 'higher', 'entry' => 'streak'];
+        $game['goal'] = 8;
+        $game['levels'][1]['goal'] = 6;
+
+        return $game;
+    });
+
+    $this->artisan('app:import-catalogue', ['file' => $file])->assertSuccessful();
+    $this->artisan('app:import-catalogue', ['file' => $file])
+        ->expectsOutputToContain('Already loaded: Flag Zone 100-150, v1')
+        ->doesntExpectOutputToContain('differs from the file')
+        ->assertSuccessful();
+
+    $this->actingAs(admin())->get('/admin/catalogue')->assertInertia(fn (Assert $page) => $page
+        ->where('drafts.0.score_entry', 'streak')
+        ->where('drafts.0.goal', 8)
+        ->where('drafts.0.levels.1.goal', 6)
+        ->where('drafts.0.levels.0.goal', null));
+});
+
 it('loads a Game that fails the publish check as a Draft, and lists its problems', function () {
     $file = catalogueFixtureWith(function (array $game) {
         $game['levels'][2]['up'] = null;

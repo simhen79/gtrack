@@ -18,7 +18,7 @@ class PracticeSessionData extends Data
 {
     /**
      * @param  list<string>  $facility_ids
-     * @param  list<SgCategory>|null  $picked_sg_categories  a planned visit's picked SG Categories, or null for the automatic choice
+     * @param  list<SgCategory>|null  $picked_sg_categories  the picked SG Categories, or null for the automatic choice
      * @param  list<SessionCategoryData>  $categories  weakest first
      * @param  list<SessionSkipData>  $skips
      * @param  list<SessionFocusData>  $focuses  only the SG Categories that had one
@@ -44,6 +44,8 @@ class PracticeSessionData extends Data
         public int $snapshot_revision,
         /** The golfer's monthly LLM cap was reached, so the rules-based pick built it: the session says "AI limit reached". */
         public bool $ai_limit_reached,
+        /** Written once the session is over: null when there's none. */
+        public ?string $session_note,
     ) {}
 
     public static function fromSession(PracticeSession $session): self
@@ -70,6 +72,7 @@ class PracticeSessionData extends Data
             ))->all(),
             $session->snapshot_revision,
             $session->ai_limit_reached,
+            $session->session_note,
         );
     }
 }

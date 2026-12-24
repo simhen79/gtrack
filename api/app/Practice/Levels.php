@@ -35,6 +35,12 @@ class Levels
         return $version->levels->firstWhere('level', $this->for($version));
     }
 
+    /** The goal that completes it: the Level's own, or the Game's. Null when it has none. */
+    public function goal(GameVersion $version): ?int
+    {
+        return $this->row($version)?->goal ?? $version->goal;
+    }
+
     /** The rules, or a Variation's wording of them, with the Level's settings filled in. */
     public function wording(GameVersion $version, ?Variation $variation = null): string
     {

@@ -1,4 +1,5 @@
 import {
+  ballLabel,
   backOneHole,
   begin,
   cleared,
@@ -12,10 +13,11 @@ import {
   pad,
   snapshot,
   startClock,
+  streak,
   total,
   undo,
 } from '../live-session';
-import { at, session } from '../../testing/fixtures';
+import { at, item, session } from '../../testing/fixtures';
 
 it('counts hits on the counter, records each ball as a hit or a Miss, and Undo takes back the last ball', () => {
   let state = begin(session(), at(0));
@@ -217,4 +219,76 @@ it('uploads a resumed timed Game with the setbacks the server already has', () =
     setbacks: 3,
     played_at: at(25).toISOString(),
   });
+});
+
+/** A started session of one Game, scored this way, on screen. */
+const oneGame = (overrides: Parameters<typeof item>[0]) =>
+  begin({ ...session(), items: [item({ id: 'game', ...overrides })] }, at(0));
+
+const play = (state: ReturnType<typeof oneGame>, balls: ('hit' | 'miss')[]) =>
+  balls.reduce((next, ball) => (ball === 'hit' ? hit(next) : miss(next)), state);
+
+it("counts a Streak Game's hits in a row, starts again from 0 on a Miss, and finishes with the best Streak", () => {
+  let state = play(oneGame({ score_entry: 'streak', balls: 4 }), ['hit', 'hit', 'miss', 'hit']);
+
+  expect(streak(state.progress[0])).toEqual({ current: 1, best: 2 });
+
+  state = finish(state, at(5));
+  expect(state.progress[0]).toMatchObject({ done: true, score: 2 });
+});
+
+it("takes back a Streak Game's balls with Undo, putting the current and best Streak back too", () => {
+  let state = play(oneGame({ score_entry: 'streak', balls: 4 }), ['hit', 'hit', 'miss', 'hit']);
+
+  state = undo(undo(state));
+
+  expect(streak(state.progress[0])).toEqual({ current: 2, best: 2 });
+});
+
+it('takes no more balls once the current Streak reaches the goal, finishes with the goal, and still lets Undo work', () => {
+  let state = play(oneGame({ score_entry: 'streak', balls: 10, goal: 6 }), [
+    'miss',
+    'hit',
+    'hit',
+    'hit',
+    'hit',
+    'hit',
+    'hit',
+  ]);
+  expect(streak(state.progress[0])).toEqual({ current: 6, best: 6 });
+
+  expect(hit(state)).toBe(state);
+  expect(miss(state)).toBe(state);
+  const undone = undo(state);
+  expect(streak(undone.progress[0])).toEqual({ current: 5, best: 5 });
+  expect(finish(undone, at(5))).toBe(undone);
+
+  state = finish(state, at(6));
+  expect(state.progress[0]).toMatchObject({ done: true, score: 6 });
+});
+
+it('finishes a Streak Game with no goal with its best Streak once the last ball is in', () => {
+  let state = play(oneGame({ score_entry: 'streak', balls: 5 }), ['hit', 'hit', 'hit', 'miss']);
+  expect(finish(state, at(5))).toBe(state);
+
+  state = finish(hit(state), at(6));
+
+  expect(state.progress[0]).toMatchObject({ done: true, score: 3 });
+});
+
+it('still finishes a counter Game with its total hits', () => {
+  const state = play(oneGame({ score_entry: 'counter', balls: 4 }), ['hit', 'hit', 'miss', 'hit']);
+
+  expect(finish(state, at(5)).progress[0]).toMatchObject({ done: true, score: 3 });
+});
+
+it('keeps "Ball N of M" under the pips, and says so once a Streak Game reaches its goal', () => {
+  let state = play(oneGame({ score_entry: 'streak', balls: 24, goal: 6 }), ['miss', 'hit']);
+  expect(ballLabel(state.items[0], state.progress[0])).toBe('Ball 3 of 24');
+
+  state = play(state, ['hit', 'hit', 'hit', 'hit', 'hit']);
+  expect(ballLabel(state.items[0], state.progress[0])).toBe('Ball 7 of 24 · Goal of 6 reached');
+
+  state = play(oneGame({ score_entry: 'counter', balls: 2 }), ['hit', 'miss']);
+  expect(ballLabel(state.items[0], state.progress[0])).toBe('All 2 balls in');
 });

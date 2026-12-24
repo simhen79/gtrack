@@ -16,6 +16,11 @@ export type AuthData = {
 user: SignedInUserData | null,
 permissions: string[],
 };
+export type BagData = {
+clubs: Club[],
+saved: boolean,
+options: ClubData[],
+};
 export type BaselineData = {
 id: string,
 name: string,
@@ -24,6 +29,12 @@ retired: boolean,
 export type CatalogueData = {
 games: GameVersionData[],
 drills: DrillData[],
+};
+export type Club = 'driver' | '3_wood' | '4_wood' | '5_wood' | '7_wood' | '9_wood' | '2_hybrid' | '3_hybrid' | '4_hybrid' | '5_hybrid' | '6_hybrid' | '7_hybrid' | '2_iron' | '3_iron' | '4_iron' | '5_iron' | '6_iron' | '7_iron' | '8_iron' | '9_iron' | 'pitching_wedge' | 'gap_wedge' | 'sand_wedge' | 'lob_wedge';
+export type ClubData = {
+club: Club,
+label: string,
+group: 'woods' | 'hybrids' | 'irons' | 'wedges',
 };
 export type CourseData = {
 id: string,
@@ -40,6 +51,7 @@ par: number | null,
 export type CurrentWeeklyPlanData = {
 weekly_plan: WeeklyPlanData | null,
 today: string,
+latest_session_note: SessionNoteData | null,
 };
 export type CursorPaginatedDataCollection<TKey, TValue> = CursorPaginator<TKey, TValue>;
 export type CursorPaginator<TKey, TValue> = {
@@ -100,6 +112,7 @@ level: number,
 settings: Record<string, string>,
 up: number | null,
 down: number | null,
+goal: number | null,
 };
 export type GameOrigin = 'llm' | 'hand_written' | 'first_load';
 export type GameStatus = 'draft' | 'published' | 'retired';
@@ -118,6 +131,7 @@ rules: string,
 scoring: string,
 score_better: ScoreBetter,
 score_entry: ScoreEntry,
+goal: number | null,
 source_concept: string | null,
 source_url: string | null,
 facility_ids: string[],
@@ -245,6 +259,7 @@ focuses: SessionFocusData[],
 items: SessionItemData[],
 snapshot_revision: number,
 ai_limit_reached: boolean,
+session_note: string | null,
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
 export type RecentRoundData = {
@@ -316,7 +331,7 @@ id: string,
 name: string,
 };
 export type ScoreBetter = 'higher' | 'lower';
-export type ScoreEntry = 'counter' | 'pad' | 'timer';
+export type ScoreEntry = 'counter' | 'pad' | 'timer' | 'streak';
 export type SessionCategoryData = {
 sg_category: SgCategory,
 minutes: number,
@@ -354,6 +369,7 @@ level: number | null,
 starting_level: boolean,
 up: number | null,
 down: number | null,
+goal: number | null,
 score_better: ScoreBetter | null,
 wording: string | null,
 scoring: string | null,
@@ -366,6 +382,10 @@ setbacks: number | null,
 played_at: string | null,
 };
 export type SessionItemKind = 'warm_up' | 'drill' | 'game';
+export type SessionNoteData = {
+session_note: string,
+date: string,
+};
 export type SessionSkipData = {
 sg_category: SgCategory,
 reason: string,
@@ -401,6 +421,7 @@ export type SplitData = {
 categories: SessionCategoryData[],
 skips: SessionSkipData[],
 range_bay_minutes: number | null,
+unavailable: SessionSkipData[],
 };
 export type StartingLevelData = {
 from: string | null,
@@ -424,6 +445,7 @@ practice_ground_id: string | null,
 minutes: number,
 facility_ids: string[],
 ball_cap: number | null,
+sg_categories: SgCategory[],
 in_progress_id: string | null,
 };
 export type VariationData = {

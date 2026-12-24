@@ -57,6 +57,12 @@ export function TopRow() {
                 router.push('/practice-grounds');
               }}
             />
+            <BagRow
+              onPress={() => {
+                setOpen(false);
+                router.push('/bag');
+              }}
+            />
             <SignOutRow
               onPress={() => {
                 setOpen(false);
@@ -105,6 +111,23 @@ function PracticeGroundsRow({ onPress }: { onPress: () => void }) {
       <Icon name="MapPin" color={foreground} />
       <Text className="text-[15px] text-foreground" style={{ fontFamily: fonts.bold }}>
         Practice Grounds
+      </Text>
+    </Pressable>
+  );
+}
+
+function BagRow({ onPress }: { onPress: () => void }) {
+  const [foreground] = useCSSVariable(['--color-foreground']) as string[];
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      className="h-14 flex-row items-center gap-3 rounded-[18px] bg-surface-secondary px-4"
+    >
+      <Icon name="Check" color={foreground} />
+      <Text className="text-[15px] text-foreground" style={{ fontFamily: fonts.bold }}>
+        Bag
       </Text>
     </Pressable>
   );

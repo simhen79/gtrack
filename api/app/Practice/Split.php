@@ -11,7 +11,8 @@ use Illuminate\Support\Collection;
  * Facilities allow, 2:1 towards the weakest (1:1 with no Rounds), after the warm-up, in
  * 5-minute steps. A
  * category that can't be practised is skipped with its reason, and its share moves on.
- * A range ball cap limits only the range bay's time.
+ * Picked SG Categories take the place of the two weakest, shared the same way, or one takes
+ * all the time. A range ball cap limits only the range bay's time.
  */
 final readonly class Split
 {
@@ -24,27 +25,41 @@ final readonly class Split
      * @param  list<array{category: SgCategory, minutes: int}>  $categories  weakest first
      * @param  list<array{category: SgCategory, reason: string}>  $skips
      * @param  int|null  $rangeBayMinutes  the range bay's time when the ball cap cut it, else null
+     * @param  list<array{category: SgCategory, reason: string}>  $unavailable  the SG Categories no Game fits today, in their fixed order: they can't be picked
      */
     public function __construct(
         public array $categories,
         public array $skips,
         public ?int $rangeBayMinutes,
+        public array $unavailable = [],
     ) {}
 
     /**
      * @param  list<SgCategory>|null  $ranking  weakest first, or null with no Rounds
      * @param  Collection<int, Candidate>  $eligible
+     * @param  list<SgCategory>|null  $chosen  the golfer's pick of one or two, or null for the automatic choice; any no Game fits today is dropped
      */
-    public static function for(Setup $setup, ?array $ranking, Collection $eligible): self
+    public static function for(Setup $setup, ?array $ranking, Collection $eligible, ?array $chosen = null): self
     {
+        $chosen = $chosen ?: null;
+        $allowed = fn (SgCategory $category) => $eligible->contains(fn (Candidate $candidate) => $candidate->category === $category && $candidate->isGame());
+        $unavailable = collect(SgCategory::cases())->reject($allowed)
+            ->map(fn (SgCategory $category) => ['category' => $category, 'reason' => self::reason($category, $setup)])->values()->all();
+
         $picked = [];
         $skips = [];
         foreach ($ranking ?? SgCategory::cases() as $category) {
+            if ($chosen !== null) {
+                if (in_array($category, $chosen, true) && $allowed($category)) {
+                    $picked[] = $category;
+                }
+
+                continue;
+            }
             if (count($picked) === 2) {
                 break;
             }
-            $games = $eligible->filter(fn (Candidate $candidate) => $candidate->category === $category && $candidate->isGame());
-            if ($games->isNotEmpty()) {
+            if ($allowed($category)) {
                 $picked[] = $category;
             } else {
                 $skips[] = ['category' => $category, 'reason' => self::reason($category, $setup)];
@@ -75,6 +90,7 @@ final readonly class Split
             array_map(fn (SgCategory $category, int $minutes) => ['category' => $category, 'minutes' => $minutes], $picked, $minutes),
             $skips,
             $rangeBayMinutes,
+            $unavailable,
         );
     }
 

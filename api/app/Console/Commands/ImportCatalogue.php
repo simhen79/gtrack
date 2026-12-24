@@ -139,6 +139,7 @@ class ImportCatalogue extends Command
             ...$this->loadedDrill($version),
             'score_better' => $version->score_better->value,
             'score_entry' => $version->score_entry->value,
+            'goal' => $version->goal,
             'rules' => $version->rules,
             'scoring' => $version->scoring,
             'open' => $version->openFields->sortBy('position')->pluck('name')->all(),
@@ -147,6 +148,7 @@ class ImportCatalogue extends Command
                 'settings' => $level->settings->pluck('value', 'key')->all(),
                 'up' => $level->up,
                 'down' => $level->down,
+                'goal' => $level->goal,
             ])->values()->all(),
         ];
     }
@@ -189,6 +191,7 @@ class ImportCatalogue extends Command
                 'settings' => collect($level['settings'] ?? [])->map($scalar)->filter()->sortKeys()->all(),
                 'up' => $scalar($level['up'] ?? null),
                 'down' => $scalar($level['down'] ?? null),
+                'goal' => $scalar($level['goal'] ?? null),
             ])->all(),
             is_array($value) => collect($value)->map($scalar)->values()->all(),
             default => $scalar($value),

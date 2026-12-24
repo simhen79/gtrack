@@ -7,14 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** One of a Game version's five Levels: its targets and its settings. Shared, like its version. */
+/** One of a Game version's five Levels: its targets, its own goal if it has one, and its settings. Shared, like its version. */
 class GameLevel extends Model
 {
     use HasUuids;
 
     public $timestamps = false;
 
-    protected $fillable = ['level', 'up', 'down'];
+    protected $fillable = ['level', 'up', 'down', 'goal'];
 
     protected function casts(): array
     {
@@ -22,6 +22,7 @@ class GameLevel extends Model
             'level' => 'integer',
             'up' => 'integer',
             'down' => 'integer',
+            'goal' => 'integer',
         ];
     }
 

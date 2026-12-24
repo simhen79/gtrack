@@ -12,7 +12,7 @@ _Avoid_: Game (reserved for practice), scorecard
 
 **Course**:
 A golf course on the shared list that admins maintain, with its town or area and its Tees; every Round is played on one.
-_Avoid_: Club, golf club (a club can have several Courses), venue
+_Avoid_: Club, golf club (a club is what you hit with, and a venue can have several Courses), venue
 
 **Tee**:
 One set of tees on a Course, with its holes and par; picking it on a Round fills in the Round's holes and par.
@@ -41,6 +41,10 @@ _Avoid_: Benchmark, par
 **Greens in Regulation**:
 The percentage of a Round's holes where the ball was on the green in two strokes fewer than par or better, recorded as an optional advanced Approach stat.
 _Avoid_: GIR (in UI copy), green %, greens hit
+
+**Bag**:
+The clubs a golfer carries, ticked from a standard list ordered by loft, with no putter; Games played through several clubs pick from it. "Club" on its own means a golf club you hit with, never a venue.
+_Avoid_: Club set, clubs (for the whole Bag)
 
 ### In practice
 
@@ -75,6 +79,10 @@ _Avoid_: Exercise
 **Game**:
 A defined practice challenge with rules and a numeric score that can be compared over time.
 _Avoid_: Challenge, test, Round
+
+**Streak**:
+Hits in a row without a Miss, in one Game. A Streak Game is scored by its best Streak. The two scores in a row that move a Level aren't a Streak.
+_Avoid_: Run, chain, ladder
 
 **Variation**:
 A version of a Game that changes only its setup details or scenario, leaving its rules, scoring and difficulty unchanged.

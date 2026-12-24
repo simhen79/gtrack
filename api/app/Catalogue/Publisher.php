@@ -25,7 +25,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Content is a Game in the editor's shape: the version's fields, plus `facility_ids`,
  * `feature_ids`, `distance_group_ids`, `open`, `pad_values` and `levels`, each Level
- * as `['settings' => [placeholder => value], 'up' => int, 'down' => int]`.
+ * as `['settings' => [placeholder => value], 'up' => int, 'down' => int, 'goal' => ?int]`.
  */
 class Publisher
 {
@@ -193,6 +193,7 @@ class Publisher
             'scoring' => $content['scoring'] ?? '',
             'score_better' => $content['score_better'],
             'score_entry' => $content['score_entry'],
+            'goal' => $content['goal'] ?? null,
             'source_concept' => $content['source_concept'] ?? null,
             'source_url' => $content['source_url'] ?? null,
         ])->save();
@@ -212,7 +213,7 @@ class Publisher
         $version->levels()->delete();
         foreach (array_values($content['levels']) as $index => $row) {
             /** @var GameLevel $level */
-            $level = $version->levels()->create(['level' => $index + 1, 'up' => $row['up'] ?? null, 'down' => $row['down'] ?? null]);
+            $level = $version->levels()->create(['level' => $index + 1, 'up' => $row['up'] ?? null, 'down' => $row['down'] ?? null, 'goal' => $row['goal'] ?? null]);
             $level->settings()->createMany(collect($row['settings'] ?? [])
                 ->filter(fn (?string $value) => trim((string) $value) !== '')
                 ->map(fn (string $value, string $key) => ['key' => $key, 'value' => trim($value)])
@@ -321,6 +322,14 @@ class Publisher
         if ($version->score_entry === ScoreEntry::Pad && $version->padValues->isEmpty()) {
             $problems['pad_values'] = 'A points pad needs its values, such as 0, 1, 2, 3.';
         }
+        if ($version->score_entry === ScoreEntry::Streak && $version->balls === null) {
+            $problems['balls'] = 'A Streak Game needs a ball limit.';
+        }
+        // A goal past the last ball could never be reached.
+        $overLimit = fn (?int $goal) => $goal !== null && $version->balls !== null && $goal > $version->balls;
+        if ($overLimit($version->goal)) {
+            $problems['goal'] = "The goal can’t be more than the {$version->balls} balls.";
+        }
 
         $levels = $version->levels;
         $placeholders = self::placeholders($version->rules);
@@ -340,6 +349,10 @@ class Publisher
                 if (! isset($settings[$key])) {
                     $problems["{$row}.settings.{$key}"] = "Level {$n} has no {{$key}}.";
                 }
+            }
+
+            if ($overLimit($level->goal)) {
+                $problems["{$row}.goal"] = "Level {$n}: the goal can’t be more than the {$version->balls} balls.";
             }
 
             if ($level->up === null) {

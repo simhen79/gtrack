@@ -1,3 +1,4 @@
+import type { BagData } from '@gtrack/types';
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
@@ -15,7 +16,7 @@ import { fonts } from '@/lib/theme';
  * centre button with the phone's Round entry.
  */
 export default function TabsLayout() {
-  const { refresh } = useSession();
+  const { call, refresh } = useSession();
 
   // Coming back to the app re-checks the token, so a disabled or idle login
   // returns to sign-in, whichever tab is open.
@@ -35,6 +36,15 @@ export default function TabsLayout() {
       })
       .catch(() => {});
   }, []);
+
+  // A golfer without a Bag, new or from before the Bag, is asked for it when they sign in.
+  useEffect(() => {
+    call<BagData>('/bag')
+      .then((bag) => {
+        if (!bag.saved) router.replace('/bag');
+      })
+      .catch(() => {});
+  }, [call]);
 
   const [surface, separator, foreground, muted] = useCSSVariable([
     '--color-surface',
@@ -65,6 +75,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="practise-now" options={{ title: 'Practise now', href: null }} />
       {/* Not a tab: the avatar sheet opens it, as the web's avatar menu does at phone width. */}
       <Tabs.Screen name="practice-grounds" options={{ title: 'Practice Grounds', href: null }} />
+      {/* Not a tab: asked for at sign-in when the golfer has none, and opened from the avatar sheet. */}
+      <Tabs.Screen name="bag" options={{ title: 'Bag', href: null }} />
     </Tabs>
   );
 }

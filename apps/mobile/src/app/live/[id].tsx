@@ -1,9 +1,18 @@
 import type { PracticeSessionData, SessionItemData } from '@gtrack/types';
 import * as Network from 'expo-network';
-import { Button, Spinner, useToast } from 'heroui-native';
+import { Button, Label, Spinner, TextArea, TextField, useToast } from 'heroui-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, BackHandler, Pressable, Text, View } from 'react-native';
+import {
+  AppState,
+  BackHandler,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
 import { Icon } from '@/components/icons';
@@ -39,6 +48,9 @@ const tabular = { fontVariant: ['tabular-nums' as const] };
 /** How often an upload that failed is tried again, besides on reconnecting. */
 const RETRY_MS = 30_000;
 
+/** How long typing in the Session Note must pause before it's sent. */
+const NOTE_DELAY_MS = 1_500;
+
 /**
  * The live Practice Session: one Session Item at a time on the Range theme. Every tap is saved
  * on the phone, so the session survives a dropped connection and the app being killed, and
@@ -63,6 +75,10 @@ export default function LivePracticeSession() {
   const [explaining, setExplaining] = useState(false);
   // Games left part-way, so coming back to one says so.
   const [leftPartWay, setLeftPartWay] = useState<string[]>([]);
+  // The Session Note as typed, and whether the phone still holds it unsent.
+  const [note, setNote] = useState<string | null>(null);
+  const [noteUnsent, setNoteUnsent] = useState(false);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const latest = useRef<LiveSession | null>(null);
   const store = useRef<LiveStore | null>(null);
@@ -93,6 +109,7 @@ export default function LivePracticeSession() {
     if (!live) return;
     setConnection((now) => (now.kind === 'online' ? now : { kind: 'uploading', sent: 1, of: 1 }));
     const result = await live.sync();
+    if (latest.current) setNoteUnsent((await live.unsentNote(latest.current.id)) !== null);
     if (result.kind === 'failed') {
       // Nothing is lost: the store keeps it all and the next upload sends the whole state again.
       const { error } = result;
@@ -148,6 +165,7 @@ export default function LivePracticeSession() {
         (await live.begin(await call<PracticeSessionData>(`/practice-sessions/${id}`), new Date()));
       latest.current = resumed;
       setState(resumed);
+      setNote(await live.unsentNote(resumed.id));
       setLeftPartWay(
         resumed.items
           .filter((_, at) => !resumed.progress[at].done && hasProgress(resumed.progress[at]))
@@ -206,6 +224,23 @@ export default function LivePracticeSession() {
     [upload],
   );
 
+  /** Keeps the Session Note as it's typed, and sends it once typing pauses. */
+  const writeNote = (text: string) => {
+    const live = store.current;
+    if (!live || !latest.current) return;
+    setNote(text);
+    setNoteUnsent(true);
+    live.writeNote(latest.current.id, text);
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(upload, NOTE_DELAY_MS);
+  };
+  useEffect(
+    () => () => {
+      if (noteTimer.current) clearTimeout(noteTimer.current);
+    },
+    [],
+  );
+
   if (!state) {
     return (
       <View
@@ -239,6 +274,9 @@ export default function LivePracticeSession() {
         ended={ended}
         refused={refused}
         signedOut={signedOut}
+        note={note}
+        noteUnsent={noteUnsent}
+        onNote={writeNote}
         onRetry={upload}
         onSignIn={refresh}
         insetTop={insets.top}
@@ -406,9 +444,10 @@ function ItemCount({
 }
 
 /**
- * After the last Session Item, or after ending early: each Game's score, and whether it's
- * uploaded. The golfer leaves once the final upload is confirmed; until then the scores stay on
- * the phone and a new Practice Session can't start.
+ * After the last Session Item, or after ending early: each Game's score, whether it's uploaded,
+ * and an optional Session Note. The golfer leaves once the final upload is confirmed; until then
+ * the scores stay on the phone and a new Practice Session can't start. An unsent Session Note
+ * never holds the golfer here: the phone keeps it and sends it later.
  */
 function Summary({
   state,
@@ -416,6 +455,9 @@ function Summary({
   ended,
   refused,
   signedOut,
+  note,
+  noteUnsent,
+  onNote,
   onRetry,
   onSignIn,
   insetTop,
@@ -426,54 +468,87 @@ function Summary({
   ended: 'here' | 'elsewhere' | null;
   refused: string | null;
   signedOut: boolean;
+  note: string | null;
+  noteUnsent: boolean;
+  onNote: (text: string) => void;
   onRetry: () => void;
   onSignIn: () => void;
   insetTop: number;
   insetBottom: number;
 }) {
   const uploaded = ended !== null;
+  const [writing, setWriting] = useState(false);
   const games = state.items
     .map((item, index) => ({ item, progress: state.progress[index] }))
     .filter(({ item }) => item.kind === 'game');
   return (
-    <View
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       className="flex-1 gap-4 bg-background px-5"
       style={{ paddingTop: insetTop + 24, paddingBottom: insetBottom + 16 }}
     >
-      <View className="flex-row items-center justify-between">
-        <Text className="text-[34px] text-foreground" style={{ fontFamily: fonts.serif }}>
-          {state.status === 'completed' ? 'Practice Session done' : 'Practice Session ended'}
-        </Text>
-      </View>
-      <View className="gap-2">
-        {games.map(({ item, progress }) => (
-          <View
-            key={item.id}
-            className="flex-row items-center justify-between gap-3 rounded-[18px] bg-surface p-4"
-          >
-            <Text
-              className="flex-1 text-[15px] text-foreground"
-              style={{ fontFamily: fonts.bold }}
-              numberOfLines={1}
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="gap-4"
+        keyboardShouldPersistTaps="handled"
+      >
+        <View className="flex-row items-center justify-between">
+          <Text className="text-[34px] text-foreground" style={{ fontFamily: fonts.serif }}>
+            {state.status === 'completed' ? 'Practice Session done' : 'Practice Session ended'}
+          </Text>
+        </View>
+        <View className="gap-2">
+          {games.map(({ item, progress }) => (
+            <View
+              key={item.id}
+              className="flex-row items-center justify-between gap-3 rounded-[18px] bg-surface p-4"
             >
-              {item.name}
-            </Text>
-            <Text
-              className={`text-[15px] ${progress.score === null ? 'text-muted' : 'text-foreground'}`}
-              style={[{ fontFamily: fonts.extraBold }, tabular]}
-            >
-              {progress.score === null
-                ? progress.startedAt
-                  ? 'Unfinished'
-                  : 'Not played'
-                : item.score_entry === 'timer'
-                  ? clock(progress.score)
-                  : progress.score}
-            </Text>
-          </View>
-        ))}
-      </View>
-      <View className="mt-auto gap-3">
+              <Text
+                className="flex-1 text-[15px] text-foreground"
+                style={{ fontFamily: fonts.bold }}
+                numberOfLines={1}
+              >
+                {item.name}
+              </Text>
+              <Text
+                className={`text-[15px] ${progress.score === null ? 'text-muted' : 'text-foreground'}`}
+                style={[{ fontFamily: fonts.extraBold }, tabular]}
+              >
+                {progress.score === null
+                  ? progress.startedAt
+                    ? 'Unfinished'
+                    : 'Not played'
+                  : item.score_entry === 'timer'
+                    ? clock(progress.score)
+                    : progress.score}
+              </Text>
+            </View>
+          ))}
+        </View>
+        {note === null && !writing ? (
+          <Button variant="secondary" onPress={() => setWriting(true)}>
+            <Button.Label style={{ fontFamily: fonts.extraBold }}>Add a Session Note</Button.Label>
+          </Button>
+        ) : (
+          <TextField>
+            <Label>Session Note (optional)</Label>
+            <TextArea
+              value={note ?? ''}
+              onChangeText={onNote}
+              placeholder="What worked today, and which feels worked?"
+              maxLength={2000}
+              numberOfLines={5}
+              autoFocus={writing}
+            />
+            {noteUnsent && uploaded && (
+              <Text className="text-[13px] text-muted" style={{ fontFamily: fonts.body }}>
+                Kept on this phone until it’s sent. You can leave: it’s sent when you’re online.
+              </Text>
+            )}
+          </TextField>
+        )}
+      </ScrollView>
+      <View className="gap-3">
         {ended === 'elsewhere' && (
           <Text className="text-[15px] text-foreground" style={{ fontFamily: fonts.body }}>
             This Practice Session was abandoned on the web. Scores uploaded before then are kept.
@@ -503,6 +578,6 @@ function Summary({
           </Button>
         )}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
