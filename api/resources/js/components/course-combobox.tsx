@@ -86,9 +86,8 @@ export function CourseComboBox(props: {
             items={items}
         >
             {props.label && <Label>{props.label}</Label>}
-            <ComboBox.InputGroup>
-                <Input placeholder={props.placeholder ?? 'Search Courses'} />
-            </ComboBox.InputGroup>
+            {/* No ComboBox.InputGroup: it injects its props into its last child, which must be a ComboBox.Trigger. */}
+            <Input placeholder={props.placeholder ?? 'Search Courses'} />
             {/* HeroUI hides a Description while the field is invalid, so the reason goes in FieldError. */}
             {props.picked && error === undefined && <Description>{props.picked.area}</Description>}
             <ComboBox.Popover>

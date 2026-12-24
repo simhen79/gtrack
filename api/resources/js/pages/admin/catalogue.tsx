@@ -2,7 +2,7 @@ import { SG_CATEGORIES } from '@gtrack/design';
 import { Alert, Button, buttonVariants, Chip, Link, ListBox, SearchField, Select, Tabs, ToggleButton, ToggleButtonGroup } from '@heroui/react';
 import type { DistanceGroupData, DrillData, FacilityData, GameOrigin, GameStatus, GameVersionData, ScoreEntry, SgCategory } from '@gtrack/types';
 import { Head, router, usePage } from '@inertiajs/react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AdminTabs } from '../../components/admin-tabs';
 import { ConfirmDialog, ConfirmName } from '../../components/confirm-dialog';
 import { HandicapScores, splitHandicapScores } from '../../components/handicap-scores';
@@ -110,6 +110,13 @@ export default function Catalogue({ games, drafts, drills, facilities, distance_
             detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     };
+
+    // An item opened by `?item=`, such as a new LLM Draft, scrolls into view the same way.
+    useEffect(() => {
+        if (itemIn(url) && !wide) {
+            detailRef.current?.scrollIntoView({ block: 'start' });
+        }
+    }, [url]);
 
     const list = (
         <div className="flex flex-col gap-2">
