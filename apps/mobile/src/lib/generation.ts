@@ -1,4 +1,4 @@
-import type { GenerationData, PracticeSessionData } from '@gtrack/types';
+import type { GenerationData, PracticeSessionData, SgCategory } from '@gtrack/types';
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import type { api } from './api';
@@ -50,6 +50,7 @@ export async function generateSession(
     minutes: number;
     facility_ids: string[];
     ball_cap: number | null;
+    sg_categories: SgCategory[];
   },
 ): Promise<PracticeSessionData> {
   const generation = await call<GenerationData>('/unplanned-sessions', {

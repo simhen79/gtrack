@@ -401,6 +401,7 @@ export type SplitData = {
 categories: SessionCategoryData[],
 skips: SessionSkipData[],
 range_bay_minutes: number | null,
+unavailable: SessionSkipData[],
 };
 export type StartingLevelData = {
 from: string | null,
@@ -424,6 +425,7 @@ practice_ground_id: string | null,
 minutes: number,
 facility_ids: string[],
 ball_cap: number | null,
+sg_categories: SgCategory[],
 in_progress_id: string | null,
 };
 export type VariationData = {

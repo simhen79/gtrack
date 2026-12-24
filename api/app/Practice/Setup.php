@@ -2,6 +2,7 @@
 
 namespace App\Practice;
 
+use App\Enums\SgCategory;
 use App\Models\Facility;
 use App\Models\PracticeGround;
 use App\Models\PracticeSession;
@@ -29,11 +30,22 @@ final readonly class Setup
     /**
      * The setup a Generation kept from its request.
      *
-     * @param  array{practice_ground_id: string, minutes: int, facility_ids: list<string>, ball_cap: int|null}  $input
+     * @param  array{practice_ground_id: string, minutes: int, facility_ids: list<string>, ball_cap: int|null, sg_categories?: list<string>}  $input
      */
     public static function ofInput(array $input): self
     {
         return self::of(PracticeGround::with(PracticeGround::WITH)->findOrFail($input['practice_ground_id']), $input['minutes'], $input['facility_ids'], $input['ball_cap']);
+    }
+
+    /**
+     * The SG Categories a Generation's request picked, or null for the automatic choice.
+     *
+     * @param  array{sg_categories?: list<string>}  $input
+     * @return list<SgCategory>|null
+     */
+    public static function chosenOfInput(array $input): ?array
+    {
+        return array_map(SgCategory::from(...), $input['sg_categories'] ?? []) ?: null;
     }
 
     public static function ofSession(PracticeSession $session): self

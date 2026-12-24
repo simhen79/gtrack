@@ -105,6 +105,7 @@ export default function PractiseNow() {
         minutes: last.minutes,
         facility_ids: last.facility_ids,
         ball_cap: last.ball_cap,
+        sg_categories: last.sg_categories,
       };
       setNoGround(false);
       setSetup(first);
@@ -247,13 +248,17 @@ export default function PractiseNow() {
               <Text
                 className="text-[12px] text-muted"
                 style={{ fontFamily: fonts.body }}
-                numberOfLines={1}
+                numberOfLines={2}
               >
                 {facilities
                   .filter((facility) => setup.facility_ids.includes(facility.id))
                   .map((facility) => FACILITY_SHORT[facility.key] ?? facility.name)
                   .join(', ')}
                 {setup.ball_cap ? ` · ${setup.ball_cap} balls` : ''}
+                {/* Non-breaking spaces keep the pick together when the line wraps. */}
+                {setup.sg_categories.length > 0
+                  ? ` ·\u00a0${setup.sg_categories.map((category) => CATEGORIES[category].code).join(',\u00a0')}`
+                  : ''}
               </Text>
             </View>
             {!started && (

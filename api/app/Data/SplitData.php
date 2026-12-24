@@ -13,12 +13,14 @@ class SplitData extends Data
     /**
      * @param  list<SessionCategoryData>  $categories  weakest first
      * @param  list<SessionSkipData>  $skips
+     * @param  list<SessionSkipData>  $unavailable  the SG Categories today's Facilities can't serve, and why: they can't be picked
      */
     public function __construct(
         public array $categories,
         public array $skips,
         /** The range bay's minutes when the ball cap cut them, else null. */
         public ?int $range_bay_minutes,
+        public array $unavailable,
     ) {}
 
     public static function fromSplit(Split $split): self
@@ -27,6 +29,7 @@ class SplitData extends Data
             array_map(fn (array $category) => new SessionCategoryData($category['category'], $category['minutes']), $split->categories),
             array_map(fn (array $skip) => new SessionSkipData($skip['category'], $skip['reason']), $split->skips),
             $split->rangeBayMinutes,
+            array_map(fn (array $skip) => new SessionSkipData($skip['category'], $skip['reason']), $split->unavailable),
         );
     }
 }

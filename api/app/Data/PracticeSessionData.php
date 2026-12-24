@@ -18,7 +18,7 @@ class PracticeSessionData extends Data
 {
     /**
      * @param  list<string>  $facility_ids
-     * @param  list<SgCategory>|null  $picked_sg_categories  a planned visit's picked SG Categories, or null for the automatic choice
+     * @param  list<SgCategory>|null  $picked_sg_categories  the picked SG Categories, or null for the automatic choice
      * @param  list<SessionCategoryData>  $categories  weakest first
      * @param  list<SessionSkipData>  $skips
      * @param  list<SessionFocusData>  $focuses  only the SG Categories that had one
