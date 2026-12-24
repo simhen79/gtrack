@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Baseline;
 use App\Models\Concerns\BelongsToGolfer;
 use App\Models\Course;
 use App\Models\CourseTee;
@@ -36,6 +37,7 @@ $shared = [
     Drill::class,
     Course::class,
     CourseTee::class,
+    Baseline::class,
     // Plain Variations are shared and LLM-written ones are a golfer's, so its own
     // MineOrPlainScope stands in for BelongsToGolfer.
     Variation::class,

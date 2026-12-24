@@ -22,7 +22,7 @@ class TrendsController extends Controller
     public function index(Request $request): Response
     {
         $defaultId = Setting::sole()->default_baseline_id;
-        $baselines = Baseline::orderBy('name')->get();
+        $baselines = Baseline::forTrends();
         $baseline = $request->filled('baseline')
             ? $baselines->firstWhere('id', $request->query('baseline')) ?? abort(404)
             : $baselines->find($defaultId) ?? $baselines->first();
@@ -36,7 +36,7 @@ class TrendsController extends Controller
         $bands = SgBand::inOrder()->get();
 
         return Inertia::render('trends/index', [
-            'baselines' => $baselines->map(fn (Baseline $baseline) => new BaselineData($baseline->id, $baseline->name, $baseline->id === $defaultId)),
+            'baselines' => $baselines->map(BaselineData::fromBaseline(...)),
             'baseline_id' => $baseline?->id,
             'window' => $window,
             'rounds' => $rounds->slice(-self::WINDOWS[$window])->values()->map(TrendRoundData::fromRound(...)),

@@ -14,7 +14,7 @@ function successToast(string $title, ?string $description = null): array
 
 it('confirms a saved Round with a Toast', function () {
     $this->actingAs(golfer())->followingRedirects()
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch']))
+        ->post('/rounds', roundFields())
         ->assertInertia(fn (Assert $page) => $page
             ->component('rounds/index')
             ->hasFlash('toast', successToast('Round saved', 'Royal Johannesburg East')));
@@ -152,7 +152,7 @@ it('shows no Toast when a form comes back with errors', function () {
     $this->actingAs(golfer());
 
     $this->from('/rounds/create')->followingRedirects()
-        ->post('/rounds', roundFields(['new_baseline' => 'Scratch', 'score' => null]))
+        ->post('/rounds', roundFields(['score' => null]))
         ->assertInertia(fn (Assert $page) => $page
             ->component('rounds/edit')
             ->has('errors.score')

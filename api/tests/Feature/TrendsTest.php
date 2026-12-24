@@ -42,7 +42,7 @@ it('sends the last 5 Rounds by default, each SG Category with their values, thei
         ->where('categories.3.last_20', '-0.16'));
 });
 
-it('combines only the picked Baseline\'s Rounds, starting with the default Baseline', function () {
+it('combines only the picked Baseline\'s Rounds, starting with the default Baseline, and lists the golfer\'s Baselines in list order', function () {
     $golfer = golfer();
     $tour = baselineOf($golfer, 'Tour');
     $scratch = baselineOf($golfer, 'Scratch', default: true);
@@ -51,8 +51,8 @@ it('combines only the picked Baseline\'s Rounds, starting with the default Basel
 
     $this->actingAs($golfer)->get('/trends')->assertInertia(fn (Assert $page) => $page
         ->where('baselines', [
-            ['id' => $scratch->id, 'name' => 'Scratch', 'is_default' => true],
-            ['id' => $tour->id, 'name' => 'Tour', 'is_default' => false],
+            ['id' => $tour->id, 'name' => 'Tour', 'retired' => false],
+            ['id' => $scratch->id, 'name' => 'Scratch', 'retired' => false],
         ])
         ->where('baseline_id', $scratch->id)
         ->has('rounds', 2)
