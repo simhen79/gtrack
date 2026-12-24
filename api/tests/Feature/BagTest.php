@@ -82,6 +82,16 @@ it('refuses a Bag with a club off the standard list, the same club twice or no c
     'a blank club' => [[null], 'clubs.0'],
 ]);
 
+it('saves a Bag of every club on the standard list, with no limit on how many', function () {
+    Notification::fake();
+    $golfer = golfer();
+    $token = phoneToken($golfer);
+    $every = array_map(fn (Club $club) => $club->value, Club::cases());
+
+    $this->actingAs($golfer)->put('/settings/bag', ['clubs' => $every])->assertSessionHasNoErrors();
+    fromPhone($token)->putJson('/api/bag', ['clubs' => $every])->assertOk()->assertJsonCount(24, 'clubs');
+});
+
 // No assertGolferIsolation here: the Bag endpoints take no record id, only the signed-in
 // golfer's own Bag, so there's no id for a second golfer to try. Instead the second golfer
 // reads and saves their own, and the first golfer's is checked to be untouched.

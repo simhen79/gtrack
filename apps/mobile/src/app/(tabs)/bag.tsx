@@ -1,5 +1,5 @@
 import type { BagData, Club, ClubData } from '@gtrack/types';
-import { Button, Card, Checkbox, ControlField, Label, Spinner } from 'heroui-native';
+import { Button, Card, Checkbox, ControlField, FieldError, Label, Skeleton } from 'heroui-native';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
@@ -35,8 +35,10 @@ export default function Bag() {
 
   if (!bag) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <Spinner />
+      <View className="flex-1 gap-4 bg-background px-4">
+        <Skeleton className="h-10 w-24 rounded-[12px]" />
+        <Skeleton className="h-64 rounded-[24px]" />
+        <Skeleton className="h-40 rounded-[24px]" />
       </View>
     );
   }
@@ -75,7 +77,7 @@ export default function Bag() {
       </Text>
 
       {GROUPS.map((group) => (
-        <Card key={group.key} className="gap-1 rounded-[24px] p-4">
+        <Card key={group.key} className="gap-1 rounded-[24px] p-5">
           <Text className="mb-1 text-[13px] text-muted" style={{ fontFamily: fonts.bold }}>
             {group.name}
           </Text>
@@ -98,7 +100,7 @@ export default function Bag() {
         </Card>
       ))}
 
-      {error && <Text className="text-[13px] text-danger">{error}</Text>}
+      <FieldError isInvalid={error !== null}>{error}</FieldError>
       <Button size="lg" onPress={save} isDisabled={saving}>
         <Button.Label>Save Bag</Button.Label>
       </Button>

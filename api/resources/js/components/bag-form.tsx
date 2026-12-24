@@ -1,6 +1,7 @@
 import type { BagData, ClubData } from '@gtrack/types';
-import { Button, Checkbox, CheckboxGroup, FieldError, Form, Label } from '@heroui/react';
+import { Button, Checkbox, CheckboxGroup, FieldError, Fieldset, Form, Label } from '@heroui/react';
 import { useForm } from '@inertiajs/react';
+import { useFocusFirstError } from '../lib/forms';
 
 const GROUPS: { key: ClubData['group']; name: string }[] = [
     { key: 'woods', name: 'Woods' },
@@ -15,6 +16,7 @@ const GROUPS: { key: ClubData['group']; name: string }[] = [
  */
 export function BagForm({ bag }: { bag: BagData }) {
     const form = useForm({ clubs: bag.clubs as string[] });
+    const onError = useFocusFirstError();
     // A refused save names the list as a whole, or one club in it.
     const error = Object.entries(form.errors).find(([key]) => key === 'clubs' || key.startsWith('clubs.'))?.[1];
 
@@ -23,7 +25,7 @@ export function BagForm({ bag }: { bag: BagData }) {
             className="flex flex-col gap-5"
             onSubmit={(event) => {
                 event.preventDefault();
-                form.put('/settings/bag', { preserveScroll: true });
+                form.put('/settings/bag', { preserveScroll: true, onError });
             }}
         >
             <CheckboxGroup
@@ -36,10 +38,10 @@ export function BagForm({ bag }: { bag: BagData }) {
                 }}
                 className="flex flex-col gap-4 [&_[data-slot=checkbox]]:mt-0"
             >
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid gap-4 sm:grid-cols-2" data-has-error={error ? true : undefined}>
                     {GROUPS.map((group) => (
-                        <fieldset key={group.key} className="flex flex-col gap-1">
-                            <legend className="mb-1 text-[13px] font-bold text-muted">{group.name}</legend>
+                        <Fieldset key={group.key} className="flex flex-col gap-1">
+                            <Fieldset.Legend className="mb-1 text-[13px] font-bold text-muted">{group.name}</Fieldset.Legend>
                             {bag.options
                                 .filter((option) => option.group === group.key)
                                 .map((option) => (
@@ -52,7 +54,7 @@ export function BagForm({ bag }: { bag: BagData }) {
                                         </Checkbox.Content>
                                     </Checkbox>
                                 ))}
-                        </fieldset>
+                        </Fieldset>
                     ))}
                 </div>
                 <FieldError>{error}</FieldError>
