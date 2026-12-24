@@ -14,8 +14,8 @@ use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\TypeScript;
 
 /**
- * A Session Item as the phone shows it. Before the session starts, a Game's Level, targets and
- * wording are what starting it now would fix; once it has started, they're the fixed ones.
+ * A Session Item as the phone shows it. Before the session starts, a Game's Level, targets, goal
+ * and wording are what starting it now would fix; once it has started, they're the fixed ones.
  */
 #[TypeScript]
 class SessionItemData extends Data
@@ -40,6 +40,8 @@ class SessionItemData extends Data
         public bool $starting_level,
         public ?int $up,
         public ?int $down,
+        /** The number that completes a Game, such as 20 in a row; null when only the balls do. */
+        public ?int $goal,
         public ?ScoreBetter $score_better,
         /** A Game's rules at its Level, or a Drill's setup. */
         public ?string $wording,
@@ -86,6 +88,7 @@ class SessionItemData extends Data
             $version !== null && $levels->isStartingLevel($version),
             $planned ? $row?->up : $item->up,
             $planned ? $row?->down : $item->down,
+            $version !== null && $planned ? $levels->goal($version) : $item->goal,
             $version?->score_better,
             match (true) {
                 $version === null => $item->drill?->setup,

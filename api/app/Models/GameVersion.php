@@ -27,7 +27,7 @@ class GameVersion extends Model
 
     protected $fillable = [
         'version', 'status', 'origin', 'name', 'sg_category', 'balls', 'estimated_minutes',
-        'seconds_per_ball', 'rules', 'scoring', 'score_better', 'score_entry',
+        'seconds_per_ball', 'rules', 'scoring', 'score_better', 'score_entry', 'goal',
         'source_concept', 'source_url', 'published_at', 'retired_at', 'replaced_at',
     ];
 
@@ -43,6 +43,7 @@ class GameVersion extends Model
             'seconds_per_ball' => 'integer',
             'score_better' => ScoreBetter::class,
             'score_entry' => ScoreEntry::class,
+            'goal' => 'integer',
             'published_at' => 'datetime',
             'retired_at' => 'datetime',
             'replaced_at' => 'datetime',

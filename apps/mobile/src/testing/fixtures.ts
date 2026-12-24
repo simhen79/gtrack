@@ -19,6 +19,7 @@ export const item = (overrides: Partial<SessionItemData>): SessionItemData => ({
   starting_level: false,
   up: 5,
   down: 3,
+  goal: null,
   score_better: 'higher',
   wording: 'Hit 10 balls.',
   scoring: '1 point per hit.',

@@ -47,7 +47,7 @@ const WIDE = '(min-width: 64rem)';
 
 const ORIGINS: Record<GameOrigin, string> = { llm: 'LLM', hand_written: 'Hand-written', first_load: 'First load' };
 
-const ENTRIES: Record<ScoreEntry, string> = { counter: 'Counter', pad: 'Points pad', timer: 'Timer' };
+const ENTRIES: Record<ScoreEntry, string> = { counter: 'Counter', pad: 'Points pad', timer: 'Timer', streak: 'Streak' };
 
 const STATUS_COLOURS = { draft: 'warning', published: 'success', retired: 'default' } as const;
 
@@ -410,6 +410,7 @@ function Detail({ item, facilities, distanceGroups }: { item: Item; facilities: 
                     <Tile label="Score">
                         {item.game.score_better === 'higher' ? 'Higher' : 'Lower'} is better · {ENTRIES[item.game.score_entry]}
                         {item.game.pad_values.length > 0 && ` (${item.game.pad_values.join(', ')})`}
+                        {item.game.goal !== null && ` · goal ${item.game.goal}`}
                     </Tile>
                 )}
             </div>

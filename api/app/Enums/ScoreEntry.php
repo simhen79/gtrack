@@ -11,4 +11,5 @@ enum ScoreEntry: string
     case Counter = 'counter';
     case Pad = 'pad';
     case Timer = 'timer';
+    case Streak = 'streak';
 }
