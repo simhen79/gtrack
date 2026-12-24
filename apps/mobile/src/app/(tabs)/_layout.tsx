@@ -61,10 +61,6 @@ export default function TabsLayout() {
         name="practice"
         options={{ title: 'Practice', tabBarIcon: (props) => <TabIcon name="Flag" {...props} /> }}
       />
-      {/* Not a tab: the Weekly Plan opens it, for practice outside the plan. */}
-      <Tabs.Screen name="practise-now" options={{ title: 'Practise now', href: null }} />
-      {/* Not a tab: the avatar sheet opens it, as the web's avatar menu does at phone width. */}
-      <Tabs.Screen name="practice-grounds" options={{ title: 'Practice Grounds', href: null }} />
     </Tabs>
   );
 }
