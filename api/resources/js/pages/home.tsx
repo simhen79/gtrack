@@ -104,10 +104,13 @@ function SgCards({ baseline, rounds, categories, total }: { baseline: string; ro
                         <Card.Header>
                             <SgCategoryBadge category={key} />
                         </Card.Header>
-                        <Card.Content>
-                            <p className="text-[13px] text-muted">Last {rounds.length}</p>
-                            <SgValue value={trend.recent} className="text-[32px] leading-tight" />
-                            <div className="mt-3">
+                        {/* Below lg the cards stack, so the sparkline sits beside the value to keep each card short. */}
+                        <Card.Content className="flex flex-row items-end gap-4 lg:block">
+                            <div className="shrink-0">
+                                <p className="text-[13px] text-muted">Last {rounds.length}</p>
+                                <SgValue value={trend.recent} className="text-[32px] leading-tight" />
+                            </div>
+                            <div className="min-w-0 flex-1 lg:mt-3">
                                 <TrendChart category={key} trend={trend} rounds={rounds} domain={domain} height={48} />
                             </div>
                         </Card.Content>
@@ -224,6 +227,7 @@ function RecentRounds({ rounds }: { rounds: RecentRoundData[] }) {
                                     <span className="block truncate font-bold">{round.course_name}</span>
                                     <span className="text-[13px] text-muted tabular-nums">
                                         {shortDate(round.played_on)} · Score {round.score}
+                                        {round.holes !== 18 && ` · ${round.holes} holes`}
                                     </span>
                                 </span>
                                 <SgValue value={round.sg_total} className="text-[16px]" />
@@ -259,7 +263,7 @@ function LosingBands({ bands, categories, hasRounds }: { bands: LosingBandData[]
                             const value = parseSG(band.value!) ?? 0;
                             return (
                                 <li key={band.id} className="flex items-center gap-3">
-                                    <span className="flex w-28 shrink-0 items-center gap-2 text-[13px] font-bold">
+                                    <span className="flex w-32 shrink-0 items-center gap-2 text-[13px] font-bold whitespace-nowrap">
                                         <SgCategoryBadge category={sgCategoryKey(sg_category)} />
                                         {band.label}
                                     </span>
