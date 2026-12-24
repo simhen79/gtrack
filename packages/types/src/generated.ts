@@ -132,11 +132,6 @@ practice_session: PracticeSessionData | null,
 error: string | null,
 };
 export type GenerationStatus = 'pending' | 'running' | 'completed' | 'failed';
-export type InProgressSessionData = {
-id: string,
-date: string,
-practice_ground_name: string,
-};
 export type LengthAwarePaginator<TKey, TValue> = {
 data: TKey extends string ? Record<TKey, TValue> : TValue[],
 links: {
@@ -182,6 +177,10 @@ month_uncached_input_tokens: number,
 month_output_tokens: number,
 month_cache_read_tokens: number,
 month_cache_write_tokens: number,
+};
+export type LosingBandData = {
+sg_category: SgCategory,
+band: SgBandTrendData,
 };
 export type MeData = {
 id: string,
@@ -241,6 +240,14 @@ snapshot_revision: number,
 ai_limit_reached: boolean,
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
+export type RecentRoundData = {
+id: string,
+played_on: string,
+course_name: string,
+score: number,
+holes: number,
+sg_total: string,
+};
 export type Role = 'admin' | 'golfer';
 export type RoundCourseData = {
 id: string,
@@ -368,6 +375,10 @@ label: string,
 value: string | null,
 };
 export type SgCategory = 'off_the_tee' | 'approach' | 'short_game' | 'putting';
+export type SgTotalTrendData = {
+values: string[],
+recent: string | null,
+};
 export type SgTrendData = {
 category: SgCategory,
 values: string[],

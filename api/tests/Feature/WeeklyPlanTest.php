@@ -15,41 +15,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 // Mid-morning, so today is the same date for the server and the golfer.
 beforeEach(fn () => $this->travelTo(now()->setTime(10, 0)));
 
-/** Five Games and a Drill in each SG Category, 10 balls each, each at its SG Category's first Facility. */
-function weekCatalogue(): void
-{
-    foreach (['off_the_tee' => 'Fairway', 'approach' => 'Flag', 'short_game' => 'Chip', 'putting' => 'Putt'] as $category => $word) {
-        foreach (['One', 'Two', 'Three', 'Four', 'Five'] as $number) {
-            catalogueGame("{$word} {$number}", $category);
-        }
-        catalogueDrill("{$word} Drill", $category);
-    }
-}
-
-/** Putting weakest, then Approach, Short Game and Off the Tee. */
-function weekRounds(User $golfer): void
-{
-    roundsWith($golfer, ['putting' => '-2.00', 'approach' => '-1.00', 'short_game' => '-0.50', 'off_the_tee' => '0.50']);
-}
-
-/**
- * A planned visit as the golfer enters it: a day from today, its minutes, the Practice Ground and the Facilities on hand.
- *
- * @param  list<string>  $facilities  Facility keys
- * @param  list<string>  $picked  SG Categories
- * @return array<string, mixed>
- */
-function plannedVisit(PracticeGround $ground, int $day, array $facilities = ['range_bay', 'chipping_area', 'putting_green', 'practice_bunker'], int $minutes = 60, array $picked = []): array
-{
-    return [
-        'date' => now()->addDays($day)->toDateString(),
-        'practice_ground_id' => $ground->id,
-        'minutes' => $minutes,
-        'facility_ids' => array_map(facilityId(...), $facilities),
-        'sg_categories' => $picked,
-    ];
-}
-
 /** @return array<string, list<array{sg_category: string, minutes: int}>> each planned day's split, by date */
 function splitsOf(TestResponse $response): array
 {

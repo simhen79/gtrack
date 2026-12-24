@@ -3,46 +3,8 @@
 use App\Auth\CurrentGolfer;
 use App\Models\Baseline;
 use App\Models\Round;
-use App\Models\Setting;
 use App\Models\SgBand;
-use App\Models\User;
-use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia as Assert;
-
-/**
- * Rounds on one Baseline, oldest first, one a day from 1 October, each with the
- * Strokes Gained given by `$putting` and the other categories at 0.00.
- *
- * @param  array<int, string>  $putting
- * @return Collection<int, Round>
- */
-function roundsOn(User $golfer, Baseline $baseline, array $putting, int $holes = 18): Collection
-{
-    app(CurrentGolfer::class)->set($golfer);
-    $rounds = collect($putting)->map(fn (string $value, int $i) => Round::factory()->for($baseline)->create([
-        'played_on' => now()->setDate(2026, 10, 1)->addDays($i)->toDateString(),
-        'holes' => $holes,
-        'sg_off_the_tee' => '0.00',
-        'sg_approach' => '0.00',
-        'sg_short_game' => '0.00',
-        'sg_putting' => $value,
-    ]));
-    app(CurrentGolfer::class)->clear();
-
-    return $rounds;
-}
-
-function baselineOf(User $golfer, string $name, bool $default = false): Baseline
-{
-    app(CurrentGolfer::class)->set($golfer);
-    $baseline = Baseline::create(['name' => $name]);
-    if ($default) {
-        Setting::sole()->update(['default_baseline_id' => $baseline->id]);
-    }
-    app(CurrentGolfer::class)->clear();
-
-    return $baseline;
-}
 
 it('counts a 9-hole Round per 18', function () {
     $golfer = golfer();
