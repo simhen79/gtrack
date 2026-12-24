@@ -126,7 +126,7 @@ it('sends no next Practice Session with no Weekly Plan and nothing In Progress',
         ->where('next_session', null));
 });
 
-it('lists the 5 most recent Rounds on any Baseline, newest first, each with its date, Course, Score and own SG Total', function () {
+it('lists the 5 most recent Rounds on any Baseline, newest first, each with its date, Course, Score, holes and own SG Total', function () {
     $golfer = golfer();
     $rounds = roundsOn($golfer, baselineOf($golfer, 'Scratch', default: true), ['-0.10', '-0.20', '-0.30', '-0.40', '-0.50']);
     $baseline = baselineOf($golfer, 'Tour');
@@ -144,6 +144,7 @@ it('lists the 5 most recent Rounds on any Baseline, newest first, each with its 
             'played_on' => '2026-10-06',
             'course_name' => $tour->course_name,
             'score' => 44,
+            'holes' => 9,
             'sg_total' => '-1.25',
         ])
         ->where('recent_rounds.1.id', $rounds[4]->id)
