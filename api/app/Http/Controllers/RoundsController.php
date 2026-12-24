@@ -28,6 +28,14 @@ class RoundsController extends Controller
         ]);
     }
 
+    public function show(Round $round): Response
+    {
+        return Inertia::render('rounds/show', [
+            'round' => RoundSummaryData::fromRound($round->load('baseline', 'course', 'tee', 'stats', 'sgBands')),
+            'sg_bands' => $this->sgBands(),
+        ]);
+    }
+
     public function create(): Response
     {
         $settings = Setting::sole();

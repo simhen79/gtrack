@@ -1,6 +1,5 @@
 <?php
 
-use App\Data\InProgressSessionData;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\CatalogueController;
 use App\Http\Controllers\Admin\CoursesController;
@@ -14,6 +13,7 @@ use App\Http\Controllers\Auth\EmailCodeController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\CourseSearchController;
 use App\Http\Controllers\FallbackHandicapController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PracticeController;
 use App\Http\Controllers\PracticeGroundsController;
 use App\Http\Controllers\PracticeSessionsController;
@@ -24,11 +24,11 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::middleware(['auth', 'golfer.settings'])->group(function () {
-    Route::get('/', fn () => Inertia::render('home', ['in_progress' => InProgressSessionData::current()]));
+    Route::get('/', [HomeController::class, 'index']);
     Route::get('/settings', fn (Request $request) => Inertia::render('settings/index', ['googleLinked' => $request->user()->google_id !== null]))->name('settings');
     Route::get('/settings/google', [GoogleController::class, 'link']);
     Route::get('/settings/google/callback', [GoogleController::class, 'linkCallback']);
-    Route::resource('rounds', RoundsController::class)->except('show');
+    Route::resource('rounds', RoundsController::class);
     Route::get('/courses', [CourseSearchController::class, 'index']);
     Route::get('/trends', [TrendsController::class, 'index']);
     Route::resource('practice-grounds', PracticeGroundsController::class)->except('show', 'destroy');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Round;
+use App\Models\SgBand;
 
 it('lets a golfer with no Baselines add one inline at their first Round, and makes it their default', function () {
     $this->actingAs(golfer())
@@ -144,6 +145,33 @@ it('gives each Round on the Rounds page the name of its Baseline', function () {
         ->where('rounds.1.baseline', 'Scratch'));
 });
 
+it('opens a Round on its own page with everything entered for it', function () {
+    $this->actingAs(golfer());
+    $band = SgBand::inOrder()->where('sg_category', 'putting')->first();
+    $id = enterRound([
+        'course_tee_id' => teeId(course(), 'Blue'),
+        'bands' => [$band->id => '-1.25'],
+        'new_baseline' => 'Scratch',
+        'played_on' => '2026-11-01',
+        'score' => 84,
+        'sg_putting' => '-1.25',
+        'stats' => ['fairways_hit_percent' => 50],
+    ]);
+
+    $this->get("/rounds/{$id}")->assertOk()->assertInertia(fn ($page) => $page
+        ->component('rounds/show')
+        ->where('round.id', $id)
+        ->where('round.played_on', '2026-11-01')
+        ->where('round.score', 84)
+        ->where('round.baseline', 'Scratch')
+        ->where('round.sg_putting', '-1.25')
+        ->where('round.course_name', course()->name)
+        ->where('round.tees', 'Blue')
+        ->where('round.stats.fairways_hit_percent', 50)
+        ->where("round.bands.{$band->id}", '-1.25')
+        ->has('sg_bands', 18));
+});
+
 it('deletes a Round', function () {
     $this->actingAs(golfer());
     $id = enterRound();
@@ -158,6 +186,7 @@ it('never shows, opens, changes or deletes another golfer\'s Round', function ()
     assertGolferIsolation(
         fn () => Round::factory()->create(),
         fn (Round $round) => [
+            test()->get("/rounds/{$round->id}"),
             test()->get("/rounds/{$round->id}/edit"),
             test()->put("/rounds/{$round->id}", roundFields(['new_baseline' => 'Mine'])),
             test()->delete("/rounds/{$round->id}"),

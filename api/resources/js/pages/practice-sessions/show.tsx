@@ -7,16 +7,20 @@ import type { ShellProps } from '../../layouts/app-shell';
 
 const KIND: Record<SessionItemData['kind'], string> = { warm_up: 'Warm-up', drill: 'Drill', game: 'Game' };
 
+const ENDED: Partial<Record<PracticeSessionData['status'], string>> = { completed: 'Completed', abandoned: 'Abandoned' };
+
 /** "22:30" */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 /**
  * A Practice Session as far as the phone has uploaded it, read-only. While it's in progress the
- * golfer can abandon it here, for a lost phone, so it doesn't block a new one.
+ * golfer can abandon it here, for a lost phone, so it doesn't block a new one. A Planned one shows
+ * what it holds, to start on the phone.
  */
 export default function PracticeSession({ practice_session: session }: { practice_session: PracticeSessionData }) {
     const { errors } = usePage<{ errors: Record<string, string> }>().props;
     const inProgress = session.status === 'in_progress';
+    const planned = session.status === 'planned';
     const games = session.items.filter((item) => item.kind === 'game');
     const scored = games.filter((item) => item.score !== null).length;
     const date = new Date(`${session.date}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
@@ -50,7 +54,16 @@ export default function PracticeSession({ practice_session: session }: { practic
                     </Alert.Content>
                 </Alert>
             )}
-            {!inProgress && <p className="font-bold">{session.status === 'completed' ? 'Completed' : 'Abandoned'}</p>}
+            {planned && (
+                <Alert status="default">
+                    <Alert.Indicator />
+                    <Alert.Content>
+                        <Alert.Title>Planned</Alert.Title>
+                        <Alert.Description>Start it on your phone at the Practice Ground. Its scores show here as you play.</Alert.Description>
+                    </Alert.Content>
+                </Alert>
+            )}
+            {ENDED[session.status] && <p className="font-bold">{ENDED[session.status]}</p>}
             {errors.practice_session && (
                 <Alert status="danger">
                     <Alert.Indicator />
@@ -61,15 +74,17 @@ export default function PracticeSession({ practice_session: session }: { practic
             )}
 
             <section className="flex flex-col gap-4 rounded-[24px] bg-surface p-6">
-                <ProgressBar value={scored} maxValue={Math.max(games.length, 1)} aria-label="Games scored">
-                    <Label className="text-[13px] font-bold">Games scored</Label>
-                    <ProgressBar.Output className="text-[13px] font-bold tabular-nums">
-                        {scored} of {games.length}
-                    </ProgressBar.Output>
-                    <ProgressBar.Track>
-                        <ProgressBar.Fill />
-                    </ProgressBar.Track>
-                </ProgressBar>
+                {!planned && (
+                    <ProgressBar value={scored} maxValue={Math.max(games.length, 1)} aria-label="Games scored">
+                        <Label className="text-[13px] font-bold">Games scored</Label>
+                        <ProgressBar.Output className="text-[13px] font-bold tabular-nums">
+                            {scored} of {games.length}
+                        </ProgressBar.Output>
+                        <ProgressBar.Track>
+                            <ProgressBar.Fill />
+                        </ProgressBar.Track>
+                    </ProgressBar>
+                )}
 
                 <ol className="flex flex-col gap-2">
                     {session.items.map((item) => (
