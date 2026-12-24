@@ -44,6 +44,8 @@ class PracticeSessionData extends Data
         public int $snapshot_revision,
         /** The golfer's monthly LLM cap was reached, so the rules-based pick built it: the session says "AI limit reached". */
         public bool $ai_limit_reached,
+        /** Written once the session is over: null when there's none. */
+        public ?string $session_note,
     ) {}
 
     public static function fromSession(PracticeSession $session): self
@@ -70,6 +72,7 @@ class PracticeSessionData extends Data
             ))->all(),
             $session->snapshot_revision,
             $session->ai_limit_reached,
+            $session->session_note,
         );
     }
 }

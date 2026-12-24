@@ -40,6 +40,7 @@ par: number | null,
 export type CurrentWeeklyPlanData = {
 weekly_plan: WeeklyPlanData | null,
 today: string,
+latest_session_note: SessionNoteData | null,
 };
 export type CursorPaginatedDataCollection<TKey, TValue> = CursorPaginator<TKey, TValue>;
 export type CursorPaginator<TKey, TValue> = {
@@ -245,6 +246,7 @@ focuses: SessionFocusData[],
 items: SessionItemData[],
 snapshot_revision: number,
 ai_limit_reached: boolean,
+session_note: string | null,
 };
 export type PracticeSessionStatus = 'planned' | 'in_progress' | 'completed' | 'abandoned';
 export type RecentRoundData = {
@@ -366,6 +368,10 @@ setbacks: number | null,
 played_at: string | null,
 };
 export type SessionItemKind = 'warm_up' | 'drill' | 'game';
+export type SessionNoteData = {
+session_note: string,
+date: string,
+};
 export type SessionSkipData = {
 sg_category: SgCategory,
 reason: string,
